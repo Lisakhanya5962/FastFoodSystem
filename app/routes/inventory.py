@@ -1,4 +1,3 @@
-
 from decimal import Decimal, InvalidOperation
 
 from flask import (
@@ -12,7 +11,8 @@ from flask import (
     current_app
 )
 from flask_login import login_required, current_user
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
 from app.models import Ingredient, StockMovement
@@ -230,7 +230,7 @@ def add_ingredient():
             db.session.add(ingredient)
             db.session.commit()
 
-        except Exception:
+        except SQLAlchemyError:
             db.session.rollback()
 
             current_app.logger.exception(
@@ -356,7 +356,7 @@ def edit_ingredient(ingredient_id):
         try:
             db.session.commit()
 
-        except Exception:
+        except SQLAlchemyError:
             db.session.rollback()
 
             current_app.logger.exception(
@@ -413,7 +413,7 @@ def toggle_ingredient(ingredient_id):
     try:
         db.session.commit()
 
-    except Exception:
+    except SQLAlchemyError:
         db.session.rollback()
 
         current_app.logger.exception(
@@ -433,3 +433,229 @@ def toggle_ingredient(ingredient_id):
     )
 
     return redirect(url_for("inventory.ingredients"))
+
+
+# ---------------------------------------------------------
+# RECORD STOCK MOVEMENT
+# ---------------------------------------------------------
+
+@inventory_bp.route(
+    "/movements/new",
+    methods=["GET", "POST"]
+)
+@login_required
+def record_stock_movement():
+    admin_access_required()
+
+    if request.method == "POST":
+
+        ingredient_id = request.form.get(
+            "ingredient_id",
+            type=int
+        )
+
+        movement_type = request.form.get(
+            "movement_type",
+            ""
+        ).strip().upper()
+
+        quantity_input = request.form.get(
+            "quantity",
+            ""
+        ).strip()
+
+        adjustment_direction = request.form.get(
+            "adjustment_direction",
+            ""
+        ).strip().upper()
+
+        reference = request.form.get(
+            "reference",
+            ""
+        ).strip()
+
+        notes = request.form.get(
+            "notes",
+            ""
+        ).strip()
+
+        # Validate ingredient selection.
+        if not ingredient_id:
+            flash(
+                "Select a valid ingredient.",
+                "danger"
+            )
+            return redirect(
+                url_for("inventory.record_stock_movement")
+            )
+
+        ingredient = db.session.get(
+            Ingredient,
+            ingredient_id
+        )
+
+        if not ingredient or not ingredient.is_active:
+            flash(
+                "The selected ingredient is unavailable.",
+                "danger"
+            )
+            return redirect(
+                url_for("inventory.record_stock_movement")
+            )
+
+        # Validate movement type.
+        allowed_types = {
+            StockMovement.Type.PURCHASE,
+            StockMovement.Type.WASTE,
+            StockMovement.Type.ADJUSTMENT
+        }
+
+        if movement_type not in allowed_types:
+            flash(
+                "Select a valid stock movement type.",
+                "danger"
+            )
+            return redirect(
+                url_for("inventory.record_stock_movement")
+            )
+
+        # Validate positive input quantity.
+        quantity = validate_quantity(
+            quantity_input,
+            allow_zero=False
+        )
+
+        if quantity is None:
+            flash(
+                "Enter a positive quantity with no more than 3 decimal places.",
+                "danger"
+            )
+            return redirect(
+                url_for("inventory.record_stock_movement")
+            )
+
+        # Validate optional text fields.
+        if len(reference) > 100:
+            flash(
+                "The reference cannot exceed 100 characters.",
+                "danger"
+            )
+            return redirect(
+                url_for("inventory.record_stock_movement")
+            )
+
+        if len(notes) > 2000:
+            flash(
+                "Notes cannot exceed 2,000 characters.",
+                "danger"
+            )
+            return redirect(
+                url_for("inventory.record_stock_movement")
+            )
+
+        # Determine the signed stock change.
+        if movement_type == StockMovement.Type.PURCHASE:
+            stock_change = quantity
+
+        elif movement_type == StockMovement.Type.WASTE:
+            stock_change = -quantity
+
+        else:
+            if adjustment_direction == "INCREASE":
+                stock_change = quantity
+
+            elif adjustment_direction == "DECREASE":
+                stock_change = -quantity
+
+            else:
+                flash(
+                    "Choose whether the adjustment increases or decreases stock.",
+                    "danger"
+                )
+                return redirect(
+                    url_for("inventory.record_stock_movement")
+                )
+
+        # Update stock atomically and prevent negative stock.
+        stock_update = update(
+            Ingredient
+        ).where(
+            Ingredient.id == ingredient.id,
+            Ingredient.is_active.is_(True)
+        )
+
+        if stock_change < 0:
+            stock_update = stock_update.where(
+                Ingredient.quantity_on_hand >= -stock_change
+            )
+
+        stock_update = stock_update.values(
+            quantity_on_hand=(
+                Ingredient.quantity_on_hand + stock_change
+            )
+        )
+
+        try:
+            result = db.session.execute(
+                stock_update
+            )
+
+            if result.rowcount != 1:
+                db.session.rollback()
+
+                flash(
+                    "Stock was not changed. The ingredient may be unavailable or there may be insufficient stock.",
+                    "danger"
+                )
+
+                return redirect(
+                    url_for("inventory.record_stock_movement")
+                )
+
+            movement = StockMovement(
+                ingredient_id=ingredient.id,
+                movement_type=movement_type,
+                quantity=stock_change,
+                reference=reference or None,
+                notes=notes or None,
+                created_by=current_user.id
+            )
+
+            db.session.add(movement)
+            db.session.commit()
+
+        except SQLAlchemyError:
+            db.session.rollback()
+
+            current_app.logger.exception(
+                "Could not record stock movement."
+            )
+
+            flash(
+                "The stock movement could not be recorded. No stock changes were saved.",
+                "danger"
+            )
+
+            return redirect(
+                url_for("inventory.record_stock_movement")
+            )
+
+        flash(
+            "Stock movement recorded successfully.",
+            "success"
+        )
+
+        return redirect(
+            url_for("inventory.index")
+        )
+
+    available_ingredients = db.session.scalars(
+        select(Ingredient)
+        .where(Ingredient.is_active.is_(True))
+        .order_by(Ingredient.name.asc())
+    ).all()
+
+    return render_template(
+        "inventory/stock_movement.html",
+        ingredients=available_ingredients
+    )

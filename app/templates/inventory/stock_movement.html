@@ -1,0 +1,205 @@
+
+{% extends "base.html" %}
+
+{% block title %}Record Stock Movement | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .page-title {
+        font-weight: 700;
+        color: #202938;
+    }
+
+    .inventory-card {
+        border: 0;
+        border-radius: 12px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    .form-label {
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <div class="mb-4">
+        <a href="{{ url_for('inventory.index') }}"
+           class="btn btn-outline-secondary btn-sm mb-3">
+            Back to Inventory
+        </a>
+
+        <h2 class="page-title">Record Stock Movement</h2>
+
+        <p class="text-muted">
+            Record purchases, stock wastage and inventory adjustments.
+        </p>
+    </div>
+
+    <div class="card inventory-card">
+        <div class="card-body p-4">
+
+            {% if not ingredients %}
+                <div class="alert alert-warning mb-0">
+                    No active ingredients are available.
+                    Add or activate an ingredient before recording stock.
+                </div>
+            {% else %}
+
+                <form method="POST"
+                      action="{{ url_for('inventory.record_stock_movement') }}">
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+
+                    <div class="mb-3">
+                        <label for="ingredient_id" class="form-label">
+                            Ingredient
+                        </label>
+
+                        <select
+                            id="ingredient_id"
+                            name="ingredient_id"
+                            class="form-select"
+                            required
+                        >
+                            <option value="">Select an ingredient</option>
+
+                            {% for ingredient in ingredients %}
+                                <option value="{{ ingredient.id }}">
+                                    {{ ingredient.name }}
+                                    ({{ ingredient.quantity_on_hand }} {{ ingredient.unit }} available)
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="movement_type" class="form-label">
+                            Movement Type
+                        </label>
+
+                        <select
+                            id="movement_type"
+                            name="movement_type"
+                            class="form-select"
+                            required
+                        >
+                            <option value="">Select movement type</option>
+                            <option value="PURCHASE">Purchase / Opening Stock</option>
+                            <option value="WASTE">Waste</option>
+                            <option value="ADJUSTMENT">Stock Adjustment</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="adjustment_direction" class="form-label">
+                            Adjustment Direction
+                        </label>
+
+                        <select
+                            id="adjustment_direction"
+                            name="adjustment_direction"
+                            class="form-select"
+                        >
+                            <option value="">Not applicable</option>
+                            <option value="INCREASE">Increase Stock</option>
+                            <option value="DECREASE">Decrease Stock</option>
+                        </select>
+
+                        <div class="form-text">
+                            Only required when the movement type is Stock Adjustment.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="quantity" class="form-label">
+                            Quantity
+                        </label>
+
+                        <input
+                            type="number"
+                            id="quantity"
+                            name="quantity"
+                            class="form-control"
+                            min="0.001"
+                            max="999999999.999"
+                            step="0.001"
+                            placeholder="e.g. 5.000"
+                            required
+                        >
+
+                        <div class="form-text">
+                            Enter a positive quantity. The system determines
+                            whether stock increases or decreases.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="reference" class="form-label">
+                            Reference Number
+                        </label>
+
+                        <input
+                            type="text"
+                            id="reference"
+                            name="reference"
+                            class="form-control"
+                            maxlength="100"
+                            placeholder="e.g. INV-2026-001"
+                        >
+
+                        <div class="form-text">
+                            Optional invoice number or internal reference.
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="notes" class="form-label">
+                            Notes
+                        </label>
+
+                        <textarea
+                            id="notes"
+                            name="notes"
+                            class="form-control"
+                            rows="3"
+                            maxlength="2000"
+                            placeholder="Provide additional details about this movement..."
+                        ></textarea>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <strong>Stock control:</strong>
+                        Purchases increase stock. Waste decreases stock.
+                        Adjustments can increase or decrease stock.
+                        The system will prevent stock from becoming negative.
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            Record Stock Movement
+                        </button>
+
+                        <a href="{{ url_for('inventory.index') }}"
+                           class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                    </div>
+
+                </form>
+
+            {% endif %}
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
