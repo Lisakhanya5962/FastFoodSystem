@@ -2,7 +2,9 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 import secrets
+
 from flask_login import UserMixin
+
 from app.extensions import db
 
 
@@ -24,7 +26,9 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(30), nullable=False, default=Role.KITCHEN_STAFF)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
-    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
 
 class Category(db.Model):
@@ -42,13 +46,17 @@ class Product(db.Model):
     __tablename__ = "products"
 
     id = db.Column(db.Integer, primary_key=True)
-    category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=False)
+    category_id = db.Column(
+        db.Integer, db.ForeignKey("categories.id"), nullable=False
+    )
     name = db.Column(db.String(150), nullable=False)
     description = db.Column(db.Text)
     selling_price = db.Column(db.Numeric(10, 2), nullable=False)
     image_filename = db.Column(db.String(255))
     is_available = db.Column(db.Boolean, default=True, nullable=False)
-    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
     category = db.relationship("Category", back_populates="products")
 
@@ -59,7 +67,9 @@ class Customer(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     full_name = db.Column(db.String(120), nullable=False)
     phone = db.Column(db.String(30), nullable=False, index=True)
-    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
     orders = db.relationship("Order", back_populates="customer")
 
@@ -80,21 +90,49 @@ class Order(db.Model):
         PAID = "PAID"
         REFUNDED = "REFUNDED"
 
-    id = db.Column(db.Integer, primary_key=True)
-    order_number = db.Column(db.String(30), unique=True, nullable=False, index=True)
-    collection_token = db.Column(
-        db.String(64), unique=True, nullable=False,
-        default=lambda: secrets.token_urlsafe(32)
+    __table_args__ = (
+        db.CheckConstraint(
+            "status IN ('NEW', 'ACCEPTED', 'PREPARING', "
+            "'READY', 'COLLECTED', 'CANCELLED')",
+            name="ck_orders_valid_status",
+        ),
+        db.CheckConstraint(
+            "payment_status IN ('PENDING', 'PAID', 'REFUNDED')",
+            name="ck_orders_valid_payment_status",
+        ),
+        db.CheckConstraint(
+            "total_amount > 0",
+            name="ck_orders_positive_total",
+        ),
     )
-    customer_id = db.Column(db.Integer, db.ForeignKey("customers.id"), nullable=False)
+
+    id = db.Column(db.Integer, primary_key=True)
+    order_number = db.Column(
+        db.String(30), unique=True, nullable=False, index=True
+    )
+    collection_token = db.Column(
+        db.String(64),
+        unique=True,
+        nullable=False,
+        default=lambda: secrets.token_urlsafe(32),
+    )
+    customer_id = db.Column(
+        db.Integer, db.ForeignKey("customers.id"), nullable=False
+    )
     accepted_by = db.Column(db.Integer, db.ForeignKey("users.id"))
-    status = db.Column(db.String(20), nullable=False, default=Status.NEW)
+    status = db.Column(
+        db.String(20), nullable=False, default=Status.NEW
+    )
     payment_status = db.Column(
         db.String(20), nullable=False, default=PaymentStatus.PENDING
     )
-    total_amount = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    total_amount = db.Column(
+        db.Numeric(10, 2), nullable=False, default=Decimal("0.00")
+    )
     notes = db.Column(db.Text)
-    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), default=utc_now, nullable=False
+    )
     accepted_at = db.Column(db.DateTime(timezone=True))
     preparing_at = db.Column(db.DateTime(timezone=True))
     ready_at = db.Column(db.DateTime(timezone=True))
@@ -102,15 +140,36 @@ class Order(db.Model):
 
     customer = db.relationship("Customer", back_populates="orders")
     items = db.relationship("OrderItem", back_populates="order")
-    payment = db.relationship("Payment", back_populates="order", uselist=False)
+    payment = db.relationship(
+        "Payment", back_populates="order", uselist=False
+    )
 
 
 class OrderItem(db.Model):
     __tablename__ = "order_items"
 
+    __table_args__ = (
+        db.CheckConstraint(
+            "quantity > 0",
+            name="ck_order_items_positive_quantity",
+        ),
+        db.CheckConstraint(
+            "unit_price >= 0",
+            name="ck_order_items_nonnegative_unit_price",
+        ),
+        db.CheckConstraint(
+            "subtotal >= 0",
+            name="ck_order_items_nonnegative_subtotal",
+        ),
+    )
+
     id = db.Column(db.Integer, primary_key=True)
-    order_id = db.Column(db.Integer, db.ForeignKey("orders.id"), nullable=False)
-    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=True)
+    order_id = db.Column(
+        db.Integer, db.ForeignKey("orders.id"), nullable=False
+    )
+    product_id = db.Column(
+        db.Integer, db.ForeignKey("products.id"), nullable=True
+    )
     product_name = db.Column(db.String(150), nullable=False)
     quantity = db.Column(db.Integer, nullable=False)
     unit_price = db.Column(db.Numeric(10, 2), nullable=False)
@@ -126,15 +185,36 @@ class Payment(db.Model):
     class Method:
         CASH = "CASH"
         CARD = "CARD"
-        OTHER = "OTHER"
+
+    class Status:
+        PENDING = "PENDING"
+        PAID = "PAID"
+
+    __table_args__ = (
+        db.CheckConstraint(
+            "amount > 0",
+            name="ck_payments_positive_amount",
+        ),
+        db.CheckConstraint(
+            "method IN ('CASH', 'CARD')",
+            name="ck_payments_valid_method",
+        ),
+        db.CheckConstraint(
+            "status IN ('PENDING', 'PAID')",
+            name="ck_payments_valid_status",
+        ),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     order_id = db.Column(
-        db.Integer, db.ForeignKey("orders.id"), unique=True, nullable=False
+        db.Integer, db.ForeignKey("orders.id"),
+        unique=True, nullable=False
     )
     amount = db.Column(db.Numeric(10, 2), nullable=False)
     method = db.Column(db.String(20), nullable=False)
-    status = db.Column(db.String(20), nullable=False, default="PENDING")
+    status = db.Column(
+        db.String(20), nullable=False, default=Status.PENDING
+    )
     paid_at = db.Column(db.DateTime(timezone=True))
 
     order = db.relationship("Order", back_populates="payment")
@@ -146,8 +226,12 @@ class Ingredient(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), unique=True, nullable=False)
     unit = db.Column(db.String(30), nullable=False)
-    quantity_on_hand = db.Column(db.Numeric(12, 3), nullable=False, default=Decimal("0"))
-    reorder_level = db.Column(db.Numeric(12, 3), nullable=False, default=Decimal("0"))
+    quantity_on_hand = db.Column(
+        db.Numeric(12, 3), nullable=False, default=Decimal("0")
+    )
+    reorder_level = db.Column(
+        db.Numeric(12, 3), nullable=False, default=Decimal("0")
+    )
     is_active = db.Column(db.Boolean, default=True, nullable=False)
 
     recipes = db.relationship("Recipe", back_populates="ingredient")
@@ -157,7 +241,9 @@ class Recipe(db.Model):
     __tablename__ = "recipes"
 
     id = db.Column(db.Integer, primary_key=True)
-    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False)
+    product_id = db.Column(
+        db.Integer, db.ForeignKey("products.id"), nullable=False
+    )
     ingredient_id = db.Column(
         db.Integer, db.ForeignKey("ingredients.id"), nullable=False
     )
@@ -168,7 +254,9 @@ class Recipe(db.Model):
 
     __table_args__ = (
         db.UniqueConstraint(
-            "product_id", "ingredient_id", name="uq_recipe_product_ingredient"
+            "product_id",
+            "ingredient_id",
+            name="uq_recipe_product_ingredient",
         ),
     )
 
@@ -190,8 +278,12 @@ class StockPurchase(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     supplier_id = db.Column(db.Integer, db.ForeignKey("suppliers.id"))
     invoice_number = db.Column(db.String(100))
-    total_amount = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0"))
-    purchased_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    total_amount = db.Column(
+        db.Numeric(10, 2), nullable=False, default=Decimal("0")
+    )
+    purchased_at = db.Column(
+        db.DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
     supplier = db.relationship("Supplier")
     items = db.relationship("PurchaseItem", back_populates="purchase")
@@ -232,7 +324,9 @@ class StockMovement(db.Model):
     quantity = db.Column(db.Numeric(12, 3), nullable=False)
     reference = db.Column(db.String(100))
     notes = db.Column(db.Text)
-    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), default=utc_now, nullable=False
+    )
     created_by = db.Column(db.Integer, db.ForeignKey("users.id"))
 
     ingredient = db.relationship("Ingredient")
@@ -248,7 +342,9 @@ class Expense(db.Model):
     amount = db.Column(db.Numeric(10, 2), nullable=False)
     expense_date = db.Column(db.Date, nullable=False)
     recorded_by = db.Column(db.Integer, db.ForeignKey("users.id"))
-    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
     user = db.relationship("User")
 
@@ -262,12 +358,20 @@ class Notification(db.Model):
         FAILED = "FAILED"
 
     id = db.Column(db.Integer, primary_key=True)
-    order_id = db.Column(db.Integer, db.ForeignKey("orders.id"), nullable=False)
-    channel = db.Column(db.String(20), nullable=False, default="WHATSAPP")
+    order_id = db.Column(
+        db.Integer, db.ForeignKey("orders.id"), nullable=False
+    )
+    channel = db.Column(
+        db.String(20), nullable=False, default="WHATSAPP"
+    )
     message = db.Column(db.Text, nullable=False)
-    status = db.Column(db.String(20), nullable=False, default=Status.PENDING)
+    status = db.Column(
+        db.String(20), nullable=False, default=Status.PENDING
+    )
     provider_message_id = db.Column(db.String(150))
     sent_at = db.Column(db.DateTime(timezone=True))
-    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
     order = db.relationship("Order")
