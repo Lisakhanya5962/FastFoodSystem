@@ -1,0 +1,202 @@
+
+{% extends "base.html" %}
+
+{% block title %}Expense History | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .expense-card {
+        border: none;
+        border-radius: 14px;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+    }
+
+    .expense-total {
+        color: #172033;
+        font-size: 1.4rem;
+        font-weight: 700;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- Page Heading -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Expense History</h2>
+            <p class="text-muted mb-0">
+                Review and filter recorded business expenses.
+            </p>
+        </div>
+
+        <a href="{{ url_for('expenses.create') }}"
+           class="btn btn-primary">
+            + Record Expense
+        </a>
+    </div>
+
+    <!-- Search and Date Filters -->
+    <div class="card expense-card mb-4">
+        <div class="card-body">
+
+            <form method="GET" action="{{ url_for('expenses.history') }}">
+
+                <div class="row g-3 align-items-end">
+
+                    <div class="col-md-3">
+                        <label for="search" class="form-label fw-semibold">
+                            Search Expense
+                        </label>
+
+                        <input type="text"
+                               class="form-control"
+                               id="search"
+                               name="search"
+                               value="{{ search }}"
+                               placeholder="Expense title...">
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="start_date" class="form-label fw-semibold">
+                            From Date
+                        </label>
+
+                        <input type="date"
+                               class="form-control"
+                               id="start_date"
+                               name="start_date"
+                               value="{{ start_date }}">
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="end_date" class="form-label fw-semibold">
+                            To Date
+                        </label>
+
+                        <input type="date"
+                               class="form-control"
+                               id="end_date"
+                               name="end_date"
+                               value="{{ end_date }}">
+                    </div>
+
+                    <div class="col-md-3 d-flex gap-2">
+                        <button type="submit"
+                                class="btn btn-primary flex-grow-1">
+                            Filter
+                        </button>
+
+                        <a href="{{ url_for('expenses.history') }}"
+                           class="btn btn-outline-secondary">
+                            Reset
+                        </a>
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+    <!-- Recorded Expenses -->
+    <div class="card expense-card">
+
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+
+            <h5 class="fw-bold mb-0">Recorded Expenses</h5>
+
+            <div class="text-end">
+                <small class="text-muted d-block">Filtered Total</small>
+                <span class="expense-total">
+                    R {{ "%.2f"|format(total_amount) }}
+                </span>
+            </div>
+
+        </div>
+
+        <div class="card-body p-0">
+
+            {% if expenses %}
+
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle mb-0">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Expense</th>
+                                <th>Description</th>
+                                <th>Recorded By</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for expense in expenses %}
+
+                                <tr>
+                                    <td>
+                                        {{ expense.expense_date.strftime('%d %b %Y') }}
+                                    </td>
+
+                                    <td class="fw-semibold">
+                                        {{ expense.title }}
+                                    </td>
+
+                                    <td>
+                                        {{ expense.description or '-' }}
+                                    </td>
+
+                                    <td>
+                                        {{ expense.user.username if expense.user else '-' }}
+                                    </td>
+
+                                    <td class="text-end fw-semibold">
+                                        R {{ "%.2f"|format(expense.amount) }}
+                                    </td>
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <div class="text-center py-5">
+                    <h6 class="text-muted">No expenses found.</h6>
+
+                    <p class="text-muted small mb-0">
+                        Try changing your search or date filters.
+                    </p>
+                </div>
+
+            {% endif %}
+
+        </div>
+
+        <div class="card-footer bg-white text-muted small">
+            {{ expenses|length }} expense record(s) found.
+        </div>
+
+    </div>
+
+    <div class="mt-4">
+        <a href="{{ url_for('expenses.index') }}"
+           class="btn btn-outline-secondary">
+            Back to Expenses
+        </a>
+    </div>
+
+</div>
+
+{% endblock %}

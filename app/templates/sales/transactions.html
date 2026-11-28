@@ -1,0 +1,282 @@
+
+{% extends "base.html" %}
+
+{% block title %}Sales Transactions | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .content-card {
+        border: none;
+        border-radius: 14px;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+    }
+
+    .summary-value {
+        font-size: 1.8rem;
+        font-weight: 700;
+        color: #172033;
+    }
+
+    .filter-card {
+        border: none;
+        border-radius: 14px;
+    }
+
+    .page-title {
+        font-weight: 700;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- Page Heading -->
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+
+        <div>
+            <h2 class="page-title">Sales Transactions</h2>
+            <p class="text-muted mb-0">
+                View and search recorded customer payments.
+            </p>
+        </div>
+
+        <a href="{{ url_for('sales.index') }}"
+           class="btn btn-outline-secondary">
+            Back to Sales
+        </a>
+
+    </div>
+
+    <!-- Filters -->
+
+    <div class="card filter-card shadow-sm mb-4">
+        <div class="card-body">
+
+            <form method="GET" action="{{ url_for('sales.transactions') }}">
+
+                <div class="row g-3 align-items-end">
+
+                    <div class="col-md-3">
+                        <label for="order_number" class="form-label">
+                            Order Number
+                        </label>
+
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="order_number"
+                            name="order_number"
+                            value="{{ order_number }}"
+                            placeholder="Search order number"
+                        >
+                    </div>
+
+                    <div class="col-md-2">
+                        <label for="method" class="form-label">
+                            Payment Method
+                        </label>
+
+                        <select class="form-select" id="method" name="method">
+                            <option value="">All Methods</option>
+
+                            <option value="CASH"
+                                {% if method == "CASH" %}selected{% endif %}>
+                                Cash
+                            </option>
+
+                            <option value="CARD"
+                                {% if method == "CARD" %}selected{% endif %}>
+                                Card
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <label for="start_date" class="form-label">
+                            From Date
+                        </label>
+
+                        <input
+                            type="date"
+                            class="form-control"
+                            id="start_date"
+                            name="start_date"
+                            value="{{ start_date }}"
+                        >
+                    </div>
+
+                    <div class="col-md-2">
+                        <label for="end_date" class="form-label">
+                            To Date
+                        </label>
+
+                        <input
+                            type="date"
+                            class="form-control"
+                            id="end_date"
+                            name="end_date"
+                            value="{{ end_date }}"
+                        >
+                    </div>
+
+                    <div class="col-md-3 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary flex-grow-1">
+                            Search
+                        </button>
+
+                        <a href="{{ url_for('sales.transactions') }}"
+                           class="btn btn-outline-secondary">
+                            Reset
+                        </a>
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+    <!-- Results Summary -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card content-card">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Matching Transactions</p>
+
+                    <div class="summary-value">
+                        {{ transactions|length }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card content-card">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Total Amount</p>
+
+                    <div class="summary-value text-success">
+                        R {{ "%.2f"|format(transaction_total) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Transaction Table -->
+
+    <div class="card content-card">
+
+        <div class="card-header bg-white py-3">
+            <h5 class="fw-bold mb-0">Transaction Records</h5>
+        </div>
+
+        <div class="card-body">
+
+            {% if transactions %}
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Order Number</th>
+                                <th>Customer</th>
+                                <th>Payment Method</th>
+                                <th>Amount Paid</th>
+                                <th>Payment Date</th>
+                                <th>Order Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for order in transactions %}
+                                <tr>
+
+                                    <td class="fw-semibold">
+                                        {{ order.order_number }}
+                                    </td>
+
+                                    <td>
+                                        {{ order.customer.full_name }}
+                                    </td>
+
+                                    <td>
+                                        {% if order.payment.method == "CASH" %}
+                                            <span class="badge bg-success">
+                                                Cash
+                                            </span>
+                                        {% elif order.payment.method == "CARD" %}
+                                            <span class="badge bg-primary">
+                                                Card
+                                            </span>
+                                        {% else %}
+                                            {{ order.payment.method }}
+                                        {% endif %}
+                                    </td>
+
+                                    <td class="fw-semibold">
+                                        R {{ "%.2f"|format(order.payment.amount) }}
+                                    </td>
+
+                                    <td>
+                                        {% if order.payment.paid_at %}
+                                            {{ order.payment.paid_at.strftime("%d %b %Y %H:%M") }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        {% if order.status == "COLLECTED" %}
+                                            <span class="badge bg-success">
+                                                Collected
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">
+                                                {{ order.status }}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        <a
+                                            href="{{ url_for('orders.view_order', order_id=order.id) }}"
+                                            class="btn btn-sm btn-outline-primary">
+                                            View Order
+                                        </a>
+                                    </td>
+
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+
+                    </table>
+                </div>
+
+            {% else %}
+
+                <div class="text-center py-5">
+                    <h6>No transactions found</h6>
+
+                    <p class="text-muted mb-0">
+                        Try changing your search or date filters.
+                    </p>
+                </div>
+
+            {% endif %}
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

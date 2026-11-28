@@ -1,0 +1,318 @@
+
+{% extends "base.html" %}
+
+{% block title %}Inventory Management | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .inventory-card {
+        border: none;
+        border-radius: 14px;
+        box-shadow: 0 3px 15px rgba(0, 0, 0, 0.05);
+    }
+
+    .page-title {
+        color: #202938;
+        font-weight: 700;
+    }
+
+    .stat-value {
+        font-size: 1.9rem;
+        font-weight: 700;
+        color: #202938;
+    }
+
+    .section-title {
+        color: #202938;
+        font-weight: 700;
+    }
+
+    .table th {
+        color: #64748b;
+        font-size: 13px;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <!-- Page heading -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+
+        <div>
+            <h2 class="page-title mb-1">Inventory Management</h2>
+            <p class="text-muted mb-0">
+                Monitor ingredients and stock levels.
+            </p>
+        </div>
+
+        <a href="{{ url_for('inventory.ingredients') }}"
+           class="btn btn-primary">
+            Manage Ingredients
+        </a>
+
+    </div>
+
+
+    <!-- Inventory summary -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card inventory-card h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Active Ingredients</p>
+                    <div class="stat-value">
+                        {{ total_ingredients }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card inventory-card h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Low Stock</p>
+                    <div class="stat-value text-warning">
+                        {{ low_stock_ingredients|length }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card inventory-card h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Out of Stock</p>
+                    <div class="stat-value text-danger">
+                        {{ out_of_stock_ingredients|length }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- Low stock ingredients -->
+    <div class="card inventory-card mb-4">
+
+        <div class="card-header bg-white py-3">
+            <h5 class="section-title mb-0">
+                Low Stock Ingredients
+            </h5>
+        </div>
+
+        <div class="card-body">
+
+            {% if low_stock_ingredients %}
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+
+                        <thead>
+                            <tr>
+                                <th>Ingredient</th>
+                                <th>Quantity Available</th>
+                                <th>Reorder Level</th>
+                                <th>Unit</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for ingredient in low_stock_ingredients %}
+                                <tr>
+
+                                    <td class="fw-semibold">
+                                        {{ ingredient.name }}
+                                    </td>
+
+                                    <td>
+                                        {{ ingredient.quantity_on_hand }}
+                                    </td>
+
+                                    <td>
+                                        {{ ingredient.reorder_level }}
+                                    </td>
+
+                                    <td>{{ ingredient.unit }}</td>
+
+                                    <td>
+                                        <span class="badge bg-warning text-dark">
+                                            Low Stock
+                                        </span>
+                                    </td>
+
+                                </tr>
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+                </div>
+
+            {% else %}
+
+                <p class="text-success mb-0">
+                    All ingredients are above their reorder levels.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- Out of stock ingredients -->
+    <div class="card inventory-card mb-4">
+
+        <div class="card-header bg-white py-3">
+            <h5 class="section-title mb-0">
+                Out of Stock Ingredients
+            </h5>
+        </div>
+
+        <div class="card-body">
+
+            {% if out_of_stock_ingredients %}
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+
+                        <thead>
+                            <tr>
+                                <th>Ingredient</th>
+                                <th>Quantity Available</th>
+                                <th>Reorder Level</th>
+                                <th>Unit</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for ingredient in out_of_stock_ingredients %}
+                                <tr>
+
+                                    <td class="fw-semibold">
+                                        {{ ingredient.name }}
+                                    </td>
+
+                                    <td>
+                                        {{ ingredient.quantity_on_hand }}
+                                    </td>
+
+                                    <td>
+                                        {{ ingredient.reorder_level }}
+                                    </td>
+
+                                    <td>{{ ingredient.unit }}</td>
+
+                                    <td>
+                                        <span class="badge bg-danger">
+                                            Out of Stock
+                                        </span>
+                                    </td>
+
+                                </tr>
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+                </div>
+
+            {% else %}
+
+                <p class="text-success mb-0">
+                    No ingredients are currently out of stock.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- Recent stock movements -->
+    <div class="card inventory-card">
+
+        <div class="card-header bg-white py-3">
+            <h5 class="section-title mb-0">
+                Recent Stock Movements
+            </h5>
+        </div>
+
+        <div class="card-body">
+
+            {% if recent_movements %}
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+
+                        <thead>
+                            <tr>
+                                <th>Ingredient</th>
+                                <th>Movement Type</th>
+                                <th>Quantity</th>
+                                <th>Reference</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for movement in recent_movements %}
+                                <tr>
+
+                                    <td class="fw-semibold">
+                                        {{ movement.ingredient.name }}
+                                    </td>
+
+                                    <td>
+                                        {{ movement.movement_type }}
+                                    </td>
+
+                                    <td>
+                                        {{ movement.quantity }}
+                                    </td>
+
+                                    <td>
+                                        {{ movement.reference or '-' }}
+                                    </td>
+
+                                    <td>
+                                        {{ movement.created_at.strftime('%d %b %Y %H:%M') }}
+                                    </td>
+
+                                </tr>
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+                </div>
+
+            {% else %}
+
+                <p class="text-muted mb-0">
+                    No stock movements have been recorded yet.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

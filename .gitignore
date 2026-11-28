@@ -1,0 +1,42 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local databases and instance data
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploaded product images
+app/static/uploads/products/*
+!app/static/uploads/products/.gitkeep
+
+# IDE and editor files
+.vscode/
+.idea/
+
+# Testing and temporary files
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local template backups
+app/templates/base_backup.html

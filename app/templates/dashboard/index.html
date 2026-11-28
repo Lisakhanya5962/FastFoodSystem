@@ -1,0 +1,136 @@
+
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-title {
+        font-weight: 750;
+        color: #202b3c;
+    }
+
+    .dashboard-subtitle {
+        color: #748094;
+    }
+
+    .stat-card {
+        background: #ffffff;
+        border: 1px solid #edf0f4;
+        border-radius: 14px;
+        padding: 22px;
+        height: 100%;
+        box-shadow: 0 4px 15px rgba(25, 35, 50, 0.04);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 22px rgba(25, 35, 50, 0.08);
+    }
+
+    .stat-label {
+        color: #748094;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .stat-number {
+        font-size: 30px;
+        font-weight: 800;
+        color: #202b3c;
+        margin-top: 8px;
+    }
+
+    .stat-number.accent {
+        color: #e76f00;
+    }
+
+    .stat-description {
+        color: #929baa;
+        font-size: 13px;
+        margin-top: 5px;
+    }
+
+    .overview-card {
+        background: #ffffff;
+        border: 1px solid #edf0f4;
+        border-radius: 14px;
+        padding: 25px;
+        box-shadow: 0 4px 15px rgba(25, 35, 50, 0.04);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <h2 class="dashboard-title">Dashboard</h2>
+    <p class="dashboard-subtitle mb-0">
+        Welcome back, {{ current_user.full_name }}.
+        Here's your business overview.
+    </p>
+</div>
+
+<div class="row g-4">
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label">Total Orders</div>
+            <div class="stat-number">{{ total_orders }}</div>
+            <div class="stat-description">All recorded orders</div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label">New Orders</div>
+            <div class="stat-number accent">{{ pending_orders }}</div>
+            <div class="stat-description">Awaiting acceptance</div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label">Preparing Orders</div>
+            <div class="stat-number">{{ preparing_orders }}</div>
+            <div class="stat-description">Currently in the kitchen</div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label">Ready for Collection</div>
+            <div class="stat-number">{{ ready_orders }}</div>
+            <div class="stat-description">Awaiting customer collection</div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label">Products</div>
+            <div class="stat-number">{{ total_products }}</div>
+            <div class="stat-description">Menu products</div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-label">Customers</div>
+            <div class="stat-number">{{ total_customers }}</div>
+            <div class="stat-description">Customer records</div>
+        </div>
+    </div>
+
+</div>
+
+<div class="overview-card mt-4">
+    <h5 class="fw-bold mb-2">FastFoodSystem Management</h5>
+    <p class="text-muted mb-0">
+        Your central management dashboard is ready.
+        Use the navigation panel to manage orders, menu products,
+        kitchen operations, inventory, sales and expenses.
+    </p>
+</div>
+
+{% endblock %}

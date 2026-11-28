@@ -1,0 +1,295 @@
+
+{% extends "base.html" %}
+
+{% block title %}Create New Order | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .page-heading {
+        margin-bottom: 1.5rem;
+    }
+
+    .page-heading h2 {
+        font-weight: 700;
+        margin-bottom: 0.35rem;
+    }
+
+    .page-card {
+        border: 1px solid #e9ecef;
+        border-radius: 14px;
+        box-shadow: 0 3px 15px rgba(0, 0, 0, 0.04);
+    }
+
+    .section-title {
+        font-weight: 650;
+        color: #343a40;
+    }
+
+    .product-row {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 12px;
+    }
+
+    .total-box {
+        background: #212529;
+        color: #fff;
+        border-radius: 12px;
+        padding: 20px;
+    }
+
+    .total-box h3 {
+        font-size: 1.8rem;
+    }
+
+    .form-label {
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <h2>Create New Order</h2>
+        <p class="text-muted mb-0">
+            Select a customer and add products to their order.
+        </p>
+    </div>
+
+    <a href="{{ url_for('orders.index') }}" class="btn btn-outline-secondary">
+        Back to Orders
+    </a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"
+                        aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<form method="POST" action="{{ url_for('orders.create') }}" id="orderForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="card page-card mb-4">
+        <div class="card-body p-4">
+            <h5 class="section-title mb-3">1. Customer Details</h5>
+
+            <div class="mb-3">
+                <label for="customer_id" class="form-label">Existing Customer</label>
+
+                <select class="form-select" id="customer_id" name="customer_id">
+                    <option value="">New customer / Walk-in</option>
+
+                    {% for customer in customers %}
+                        <option value="{{ customer.id }}">
+                            {{ customer.full_name }} - {{ customer.phone }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <div class="form-text">
+                    Select an existing customer or register a new one below.
+                </div>
+            </div>
+
+            <div id="newCustomerFields">
+                <hr>
+                <h6 class="fw-semibold mb-3">New Customer Details</h6>
+
+                <div class="mb-3">
+                    <label for="customer_name" class="form-label">Customer Name</label>
+                    <input type="text"
+                           class="form-control"
+                           id="customer_name"
+                           name="customer_name"
+                           maxlength="120"
+                           placeholder="Enter customer name">
+                </div>
+
+                <div class="mb-3">
+                    <label for="customer_phone" class="form-label">Phone Number</label>
+                    <input type="tel"
+                           class="form-control"
+                           id="customer_phone"
+                           name="customer_phone"
+                           maxlength="30"
+                           placeholder="Enter phone number">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card page-card mb-4">
+        <div class="card-body p-4">
+            <h5 class="section-title mb-3">2. Select Products</h5>
+
+            <div id="productRows">
+                <div class="product-row">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-7">
+                            <label class="form-label">Product</label>
+
+                            <select class="form-select product-select"
+                                    name="product_id[]" required>
+                                <option value="">Choose a product</option>
+
+                                {% for product in products %}
+                                    <option value="{{ product.id }}"
+                                            data-price="{{ product.selling_price }}">
+                                        {{ product.name }} — R{{ "%.2f"|format(product.selling_price) }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label">Quantity</label>
+
+                            <input type="number"
+                                   class="form-control quantity-input"
+                                   name="quantity[]"
+                                   min="1"
+                                   max="999"
+                                   value="1"
+                                   required>
+                        </div>
+
+                        <div class="col-md-2">
+                            <button type="button"
+                                    class="btn btn-outline-danger remove-row w-100"
+                                    disabled>
+                                Remove
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button"
+                    class="btn btn-outline-primary mt-2"
+                    id="addProduct">
+                + Add Another Product
+            </button>
+        </div>
+    </div>
+
+    <div class="card page-card mb-4">
+        <div class="card-body p-4">
+            <h5 class="section-title mb-3">3. Order Notes</h5>
+
+            <textarea class="form-control"
+                      name="notes"
+                      rows="3"
+                      maxlength="1000"
+                      placeholder="Optional instructions or special requests"></textarea>
+        </div>
+    </div>
+
+    <div class="total-box mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="text-white-50">Estimated Order Total</div>
+            <h3 class="mb-0 fw-bold" id="orderTotal">R0.00</h3>
+        </div>
+
+        <span class="badge bg-warning text-dark fs-6">Payment Pending</span>
+    </div>
+
+    <div class="d-flex justify-content-between gap-2 mb-4">
+        <a href="{{ url_for('orders.index') }}" class="btn btn-light border px-4">
+            Cancel
+        </a>
+
+        <button type="submit" class="btn btn-primary px-4">
+            Create Order
+        </button>
+    </div>
+</form>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const productRows = document.getElementById("productRows");
+    const addProductButton = document.getElementById("addProduct");
+    const orderTotal = document.getElementById("orderTotal");
+    const customerSelect = document.getElementById("customer_id");
+    const newCustomerFields = document.getElementById("newCustomerFields");
+
+    function updateCustomerFields() {
+        newCustomerFields.style.display = customerSelect.value ? "none" : "block";
+    }
+
+    function updateTotal() {
+        let total = 0;
+
+        productRows.querySelectorAll(".product-row").forEach(function (row) {
+            const select = row.querySelector(".product-select");
+            const quantity = row.querySelector(".quantity-input");
+            const option = select.options[select.selectedIndex];
+
+            const price = Number(option.dataset.price || 0);
+            const qty = Number(quantity.value || 0);
+
+            if (qty > 0 && Number.isFinite(price)) {
+                total += price * qty;
+            }
+        });
+
+        orderTotal.textContent = "R" + total.toFixed(2);
+    }
+
+    function updateRemoveButtons() {
+        const rows = productRows.querySelectorAll(".product-row");
+
+        rows.forEach(function (row) {
+            row.querySelector(".remove-row").disabled = rows.length === 1;
+        });
+    }
+
+    function attachRowEvents(row) {
+        row.querySelector(".product-select").addEventListener("change", updateTotal);
+        row.querySelector(".quantity-input").addEventListener("input", updateTotal);
+
+        row.querySelector(".remove-row").addEventListener("click", function () {
+            if (productRows.querySelectorAll(".product-row").length > 1) {
+                row.remove();
+                updateTotal();
+                updateRemoveButtons();
+            }
+        });
+    }
+
+    addProductButton.addEventListener("click", function () {
+        const firstRow = productRows.querySelector(".product-row");
+        const newRow = firstRow.cloneNode(true);
+
+        newRow.querySelector(".product-select").selectedIndex = 0;
+        newRow.querySelector(".quantity-input").value = 1;
+
+        productRows.appendChild(newRow);
+
+        attachRowEvents(newRow);
+        updateRemoveButtons();
+        updateTotal();
+    });
+
+    productRows.querySelectorAll(".product-row").forEach(attachRowEvents);
+    customerSelect.addEventListener("change", updateCustomerFields);
+
+    updateCustomerFields();
+    updateRemoveButtons();
+    updateTotal();
+});
+</script>
+{% endblock %}

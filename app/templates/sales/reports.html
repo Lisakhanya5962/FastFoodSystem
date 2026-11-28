@@ -1,0 +1,230 @@
+
+{% extends "base.html" %}
+
+{% block title %}Sales Reports | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .report-card {
+        border: none;
+        border-radius: 14px;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+        height: 100%;
+    }
+
+    .report-value {
+        font-size: 1.7rem;
+        font-weight: 700;
+        color: #172033;
+    }
+
+    .page-title {
+        color: #172033;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- Page Heading -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold page-title">Sales Reports</h2>
+            <p class="text-muted mb-0">
+                Analyse revenue and payment performance by date.
+            </p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap mt-3 mt-md-0">
+            <a href="{{ url_for('sales.transactions') }}"
+               class="btn btn-outline-primary">
+                Transaction History
+            </a>
+
+            <a href="{{ url_for('sales.export_reports',
+                                start_date=start_date,
+                                end_date=end_date) }}"
+               class="btn btn-success">
+                Export CSV
+            </a>
+        </div>
+    </div>
+
+    <!-- Date Filter -->
+    <div class="card report-card mb-4">
+        <div class="card-body">
+            <form method="GET" action="{{ url_for('sales.reports') }}">
+                <div class="row g-3 align-items-end">
+
+                    <div class="col-md-4">
+                        <label for="start_date" class="form-label">
+                            Start Date
+                        </label>
+                        <input type="date"
+                               class="form-control"
+                               id="start_date"
+                               name="start_date"
+                               value="{{ start_date }}"
+                               required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="end_date" class="form-label">
+                            End Date
+                        </label>
+                        <input type="date"
+                               class="form-control"
+                               id="end_date"
+                               name="end_date"
+                               value="{{ end_date }}"
+                               required>
+                    </div>
+
+                    <div class="col-md-4 d-flex gap-2">
+                        <button type="submit"
+                                class="btn btn-primary flex-grow-1">
+                            Generate Report
+                        </button>
+
+                        <a href="{{ url_for('sales.reports') }}"
+                           class="btn btn-outline-secondary">
+                            Reset
+                        </a>
+                    </div>
+
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Report Summary -->
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card report-card">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Total Revenue</p>
+                    <div class="report-value text-success">
+                        R {{ "%.2f"|format(total_sales) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card report-card">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Cash Revenue</p>
+                    <div class="report-value">
+                        R {{ "%.2f"|format(total_cash) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card report-card">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Card Revenue</p>
+                    <div class="report-value">
+                        R {{ "%.2f"|format(total_card) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card report-card">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Transactions</p>
+                    <div class="report-value">
+                        {{ total_transactions }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Daily Sales Breakdown -->
+    <div class="card report-card">
+
+        <div class="card-header bg-white py-3">
+            <h5 class="fw-bold mb-0">Daily Sales Breakdown</h5>
+        </div>
+
+        <div class="card-body">
+
+            {% if daily_reports %}
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Transactions</th>
+                                <th>Cash Sales</th>
+                                <th>Card Sales</th>
+                                <th>Total Revenue</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for row in daily_reports %}
+                                <tr>
+                                    <td class="fw-semibold">
+                                        {{ row.sales_date }}
+                                    </td>
+
+                                    <td>
+                                        {{ row.transaction_count }}
+                                    </td>
+
+                                    <td>
+                                        R {{ "%.2f"|format(row.cash_sales) }}
+                                    </td>
+
+                                    <td>
+                                        R {{ "%.2f"|format(row.card_sales) }}
+                                    </td>
+
+                                    <td class="fw-bold text-success">
+                                        R {{ "%.2f"|format(row.total_sales) }}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+
+                        <tfoot class="table-light">
+                            <tr>
+                                <th>Total</th>
+                                <th>{{ total_transactions }}</th>
+                                <th>R {{ "%.2f"|format(total_cash) }}</th>
+                                <th>R {{ "%.2f"|format(total_card) }}</th>
+                                <th>R {{ "%.2f"|format(total_sales) }}</th>
+                            </tr>
+                        </tfoot>
+
+                    </table>
+                </div>
+
+            {% else %}
+
+                <div class="text-center py-5">
+                    <h6>No sales recorded for this period</h6>
+                    <p class="text-muted mb-0">
+                        Try selecting another date range.
+                    </p>
+                </div>
+
+            {% endif %}
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

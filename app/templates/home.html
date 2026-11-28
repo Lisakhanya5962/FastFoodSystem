@@ -1,0 +1,135 @@
+
+{% extends "base.html" %}
+
+{% block title %}Welcome | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .home-hero {
+        min-height: 75vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 60px 20px;
+        background: linear-gradient(135deg, #171717, #343434);
+        color: white;
+    }
+
+    .home-content {
+        max-width: 750px;
+    }
+
+    .home-brand {
+        color: #f28c28;
+        font-weight: 800;
+        font-size: clamp(2.5rem, 6vw, 4rem);
+    }
+
+    .home-description {
+        color: #d1d5db;
+        font-size: 1.15rem;
+        line-height: 1.8;
+        margin: 20px 0 30px;
+    }
+
+    .home-login-btn {
+        display: inline-block;
+        background: #e76f00;
+        color: white;
+        padding: 13px 30px;
+        border-radius: 9px;
+        text-decoration: none;
+        font-weight: bold;
+    }
+
+    .home-login-btn:hover {
+        background: #c75f00;
+        color: white;
+    }
+
+    .home-features {
+        padding: 55px 20px;
+        background: #f4f6f9;
+    }
+
+    .feature-card {
+        height: 100%;
+        padding: 25px;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,.06);
+    }
+
+    .feature-icon {
+        color: #e76f00;
+        font-size: 2rem;
+        margin-bottom: 15px;
+    }
+</style>
+{% endblock %}
+
+{% block public_content %}
+
+<section class="home-hero">
+    <div class="home-content">
+        <h1 class="home-brand">FastFoodSystem</h1>
+
+        <h2 class="mt-3">Smart Restaurant Management</h2>
+
+        <p class="home-description">
+            A centralised platform for managing orders, menu items,
+            kitchen operations, inventory, sales and business expenses.
+        </p>
+
+        <a href="{{ url_for('auth.login') }}" class="home-login-btn">
+            Staff Login
+        </a>
+    </div>
+</section>
+
+<section class="home-features">
+    <div class="container">
+        <h2 class="text-center mb-4">Manage Your Operations</h2>
+
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="bi bi-receipt"></i>
+                    </div>
+                    <h5>Order Management</h5>
+                    <p class="text-muted mb-0">
+                        Create, track and manage customer orders.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="bi bi-box-seam"></i>
+                    </div>
+                    <h5>Inventory Control</h5>
+                    <p class="text-muted mb-0">
+                        Monitor ingredients and stock levels.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="bi bi-graph-up"></i>
+                    </div>
+                    <h5>Sales & Reports</h5>
+                    <p class="text-muted mb-0">
+                        Review sales transactions and business performance.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

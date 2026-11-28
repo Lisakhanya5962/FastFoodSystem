@@ -1,0 +1,244 @@
+
+{% extends "base.html" %}
+
+{% block title %}Sales Dashboard | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sales-card {
+        border: none;
+        border-radius: 14px;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+        height: 100%;
+    }
+
+    .sales-label {
+        color: #6c757d;
+        font-size: 0.9rem;
+        margin-bottom: 8px;
+    }
+
+    .sales-value {
+        font-size: 1.7rem;
+        font-weight: 700;
+        color: #172033;
+    }
+
+    .section-card {
+        border: none;
+        border-radius: 14px;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+    }
+
+    .page-title {
+        font-weight: 700;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- Page Heading -->
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+
+        <div>
+            <h2 class="page-title">Sales Overview</h2>
+            <p class="text-muted mb-0">
+                Monitor business revenue and payment performance.
+            </p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('sales.transactions') }}"
+               class="btn btn-outline-primary">
+                Transaction History
+            </a>
+
+            <a href="{{ url_for('sales.reports') }}"
+               class="btn btn-primary">
+                Sales Reports
+            </a>
+        </div>
+
+    </div>
+
+    <!-- Revenue Summary -->
+
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card sales-card">
+                <div class="card-body">
+                    <p class="sales-label">Today's Sales</p>
+                    <div class="sales-value">
+                        R {{ "%.2f"|format(today_sales) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card sales-card">
+                <div class="card-body">
+                    <p class="sales-label">This Week</p>
+                    <div class="sales-value">
+                        R {{ "%.2f"|format(weekly_sales) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card sales-card">
+                <div class="card-body">
+                    <p class="sales-label">This Month</p>
+                    <div class="sales-value">
+                        R {{ "%.2f"|format(monthly_sales) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card sales-card">
+                <div class="card-body">
+                    <p class="sales-label">All-Time Sales</p>
+                    <div class="sales-value">
+                        R {{ "%.2f"|format(total_sales) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Payment Summary -->
+
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-4">
+            <div class="card sales-card">
+                <div class="card-body">
+                    <p class="sales-label">Cash Sales</p>
+                    <div class="sales-value text-success">
+                        R {{ "%.2f"|format(cash_sales) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card sales-card">
+                <div class="card-body">
+                    <p class="sales-label">Card Sales</p>
+                    <div class="sales-value text-primary">
+                        R {{ "%.2f"|format(card_sales) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card sales-card">
+                <div class="card-body">
+                    <p class="sales-label">Paid Orders</p>
+                    <div class="sales-value">
+                        {{ paid_order_count }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Recent Sales -->
+
+    <div class="card section-card">
+
+        <div class="card-header bg-white py-3">
+            <h5 class="fw-bold mb-0">Recent Paid Orders</h5>
+        </div>
+
+        <div class="card-body">
+
+            {% if recent_sales %}
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Order Number</th>
+                                <th>Customer</th>
+                                <th>Payment Method</th>
+                                <th>Amount</th>
+                                <th>Order Date</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for order in recent_sales %}
+                                <tr>
+                                    <td class="fw-semibold">
+                                        {{ order.order_number }}
+                                    </td>
+
+                                    <td>
+                                        {{ order.customer.full_name }}
+                                    </td>
+
+                                    <td>
+                                        {% if order.payment %}
+                                            {{ order.payment.method }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+
+                                    <td class="fw-semibold">
+                                        R {{ "%.2f"|format(order.total_amount) }}
+                                    </td>
+
+                                    <td>
+                                        {{ order.created_at.strftime("%d %b %Y %H:%M") }}
+                                    </td>
+
+                                    <td>
+                                        {% if order.status == "COLLECTED" %}
+                                            <span class="badge bg-success">
+                                                Collected
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-primary">
+                                                {{ order.status }}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+
+                    </table>
+                </div>
+
+            {% else %}
+
+                <div class="text-center py-5">
+                    <h6>No paid sales yet</h6>
+                    <p class="text-muted mb-0">
+                        Paid orders will appear here.
+                    </p>
+                </div>
+
+            {% endif %}
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,201 @@
+
+{% extends "base.html" %}
+
+{% block title %}Expenses | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .expense-card {
+        border: none;
+        border-radius: 14px;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+        height: 100%;
+    }
+
+    .expense-value {
+        font-size: 1.7rem;
+        font-weight: 700;
+        color: #172033;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- Page Heading -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold mb-1">Expenses Overview</h2>
+            <p class="text-muted mb-0">
+                Track and manage business expenses.
+            </p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('expenses.history') }}"
+               class="btn btn-outline-primary">
+                Expense History
+            </a>
+
+            <a href="{{ url_for('expenses.create') }}"
+               class="btn btn-primary">
+                + Record Expense
+            </a>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show"
+                     role="alert">
+                    {{ message }}
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="alert"
+                            aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Expense Summary -->
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card expense-card">
+                <div class="card-body">
+                    <p class="text-muted mb-2">All-Time Expenses</p>
+                    <div class="expense-value">
+                        R {{ "%.2f"|format(total_expenses) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card expense-card">
+                <div class="card-body">
+                    <p class="text-muted mb-2">Today's Expenses</p>
+                    <div class="expense-value">
+                        R {{ "%.2f"|format(today_expenses) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card expense-card">
+                <div class="card-body">
+                    <p class="text-muted mb-2">This Month</p>
+                    <div class="expense-value">
+                        R {{ "%.2f"|format(monthly_expenses) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card expense-card">
+                <div class="card-body">
+                    <p class="text-muted mb-2">Expense Records</p>
+                    <div class="expense-value">
+                        {{ expense_count }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Recent Expenses -->
+    <div class="card expense-card">
+
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold">Recent Expenses</h5>
+
+            <a href="{{ url_for('expenses.history') }}"
+               class="text-decoration-none">
+                View All
+            </a>
+        </div>
+
+        <div class="card-body p-0">
+
+            {% if recent_expenses %}
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Expense</th>
+                                <th>Description</th>
+                                <th>Recorded By</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for expense in recent_expenses %}
+                                <tr>
+                                    <td>
+                                        {{ expense.expense_date.strftime('%d %b %Y') }}
+                                    </td>
+
+                                    <td class="fw-semibold">
+                                        {{ expense.title }}
+                                    </td>
+
+                                    <td>
+                                        {{ expense.description or '-' }}
+                                    </td>
+
+                                    <td>
+                                        {{ expense.user.username if expense.user else '-' }}
+                                    </td>
+
+                                    <td class="text-end fw-semibold">
+                                        R {{ "%.2f"|format(expense.amount) }}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+
+                    </table>
+                </div>
+
+            {% else %}
+
+                <div class="text-center py-5">
+                    <h6 class="text-muted">No expenses recorded yet.</h6>
+
+                    <p class="text-muted small mb-3">
+                        Start by recording your first business expense.
+                    </p>
+
+                    <a href="{{ url_for('expenses.create') }}"
+                       class="btn btn-primary">
+                        Record First Expense
+                    </a>
+                </div>
+
+            {% endif %}
+
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <a href="{{ url_for('dashboard.dashboard') }}"
+           class="btn btn-outline-secondary">
+            Back to Dashboard
+        </a>
+    </div>
+
+</div>
+
+{% endblock %}

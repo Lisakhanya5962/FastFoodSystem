@@ -1,0 +1,314 @@
+﻿
+{% extends "base.html" %}
+
+{% block title %}Order Management | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .page-heading {
+        font-weight: 750;
+        color: #202b3c;
+    }
+
+    .page-subtitle {
+        color: #748094;
+    }
+
+    .page-card,
+    .stat-card {
+        border: 1px solid #edf0f4;
+        border-radius: 14px;
+        box-shadow: 0 4px 15px rgba(25, 35, 50, 0.04);
+    }
+
+    .stat-card {
+        height: 100%;
+    }
+
+    .stat-label {
+        color: #748094;
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+
+    .stat-value {
+        font-size: 1.8rem;
+        font-weight: 800;
+        color: #202b3c;
+    }
+
+    .order-number {
+        font-weight: 700;
+        color: #202b3c;
+    }
+
+    .table th {
+        white-space: nowrap;
+        font-size: 0.85rem;
+        color: #596579;
+    }
+
+    .table td {
+        font-size: 0.9rem;
+    }
+
+    .form-control,
+    .form-select {
+        min-height: 42px;
+        border-radius: 8px;
+    }
+
+    @media (max-width: 576px) {
+        .page-heading {
+            font-size: 1.5rem;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Page heading -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+
+    <div>
+        <h2 class="page-heading mb-1">Order Management</h2>
+        <p class="page-subtitle mb-0">
+            View and manage customer orders.
+        </p>
+    </div>
+
+    {% if current_user.role == "ADMIN" %}
+        <a href="{{ url_for('orders.create') }}" class="btn btn-primary">
+            + Create New Order
+        </a>
+    {% endif %}
+
+</div>
+
+<!-- Flash messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close"
+                    data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    {% endfor %}
+{% endwith %}
+
+<!-- Order statistics -->
+<div class="row g-3 mb-4">
+
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="card-body">
+                <div class="stat-label">Total Orders</div>
+                <div class="stat-value">{{ total_orders }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="card-body">
+                <div class="stat-label">New Orders</div>
+                <div class="stat-value text-primary">{{ new_orders }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="card-body">
+                <div class="stat-label">Preparing</div>
+                <div class="stat-value text-warning">{{ preparing_orders }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="card-body">
+                <div class="stat-label">Ready for Collection</div>
+                <div class="stat-value text-success">{{ ready_orders }}</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Search and filters -->
+<div class="card page-card mb-4">
+    <div class="card-body p-3 p-md-4">
+
+        <form method="GET" action="{{ url_for('orders.index') }}">
+            <div class="row g-3 align-items-end">
+
+                <div class="col-12 col-lg-6">
+                    <label for="search" class="form-label fw-semibold">
+                        Search Orders
+                    </label>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="search"
+                        name="search"
+                        value="{{ search_query }}"
+                        placeholder="Order number, customer name or phone..."
+                    >
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label for="status" class="form-label fw-semibold">
+                        Filter by Status
+                    </label>
+                    <select class="form-select" id="status" name="status">
+                        <option value="">All Statuses</option>
+                        {% for status in statuses %}
+                            <option value="{{ status }}"
+                                {% if selected_status == status %}selected{% endif %}>
+                                {{ status.replace("_", " ") }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-6 col-lg-1">
+                    <button type="submit" class="btn btn-primary w-100">
+                        Search
+                    </button>
+                </div>
+
+                <div class="col-6 col-lg-2">
+                    <a href="{{ url_for('orders.index') }}"
+                       class="btn btn-outline-secondary w-100">
+                        Reset
+                    </a>
+                </div>
+
+            </div>
+        </form>
+
+    </div>
+</div>
+
+<!-- Orders table -->
+<div class="card page-card">
+    <div class="card-body p-3 p-md-4">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">Customer Orders</h5>
+            <span class="badge bg-dark">{{ orders|length }} result(s)</span>
+        </div>
+
+        {% if orders %}
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Order Number</th>
+                            <th>Customer</th>
+                            <th>Phone</th>
+                            <th class="text-center">Items</th>
+                            <th class="text-end">Total</th>
+                            <th>Status</th>
+                            <th>Payment</th>
+                            <th>Date</th>
+                            <th class="text-center">Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for order in orders %}
+                            <tr>
+
+                                <td>
+                                    <span class="order-number">
+                                        {{ order.order_number }}
+                                    </span>
+                                </td>
+
+                                <td>{{ order.customer.full_name }}</td>
+
+                                <td>{{ order.customer.phone }}</td>
+
+                                <td class="text-center">
+                                    {{ order.items|length }}
+                                </td>
+
+                                <td class="text-end fw-semibold">
+                                    R {{ "%.2f"|format(order.total_amount) }}
+                                </td>
+
+                                <td>
+                                    {% if order.status == "NEW" %}
+                                        <span class="badge bg-primary">NEW</span>
+                                    {% elif order.status == "ACCEPTED" %}
+                                        <span class="badge bg-info text-dark">ACCEPTED</span>
+                                    {% elif order.status == "PREPARING" %}
+                                        <span class="badge bg-warning text-dark">PREPARING</span>
+                                    {% elif order.status == "READY" %}
+                                        <span class="badge bg-success">READY</span>
+                                    {% elif order.status == "COLLECTED" %}
+                                        <span class="badge bg-dark">COLLECTED</span>
+                                    {% elif order.status == "CANCELLED" %}
+                                        <span class="badge bg-danger">CANCELLED</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">
+                                            {{ order.status }}
+                                        </span>
+                                    {% endif %}
+                                </td>
+
+                                <td>
+                                    {% if order.payment_status == "PAID" %}
+                                        <span class="badge bg-success">PAID</span>
+                                    {% elif order.payment_status == "REFUNDED" %}
+                                        <span class="badge bg-warning text-dark">REFUNDED</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">PENDING</span>
+                                    {% endif %}
+                                </td>
+
+                                <td class="text-nowrap">
+                                    {{ order.created_at.strftime("%d %b %Y, %H:%M") if order.created_at else "N/A" }}
+                                </td>
+
+                                <td class="text-center">
+                                    <a
+                                        href="{{ url_for('orders.view_order', order_id=order.id) }}"
+                                        class="btn btn-sm btn-outline-primary">
+                                        View
+                                    </a>
+                                </td>
+
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        {% else %}
+
+            <div class="text-center py-5">
+                <div class="fs-1 mb-3">📋</div>
+                <h5 class="fw-bold">No Orders Found</h5>
+                <p class="text-muted mb-0">
+                    There are currently no orders matching your search.
+                </p>
+            </div>
+
+        {% endif %}
+
+    </div>
+</div>
+
+{% endblock %}
