@@ -1,4 +1,5 @@
 
+import logging
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
@@ -9,13 +10,18 @@ from flask import (
     redirect,
     url_for,
     flash,
-    abort
+    abort,
+    current_app
 )
 from flask_login import login_required, current_user
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
 from app.models import Expense
+
+
+logger = logging.getLogger(__name__)
 
 
 expenses_bp = Blueprint(
@@ -136,8 +142,24 @@ def create():
             recorded_by=current_user.id
         )
 
-        db.session.add(expense)
-        db.session.commit()
+        # Save expense safely
+        try:
+            db.session.add(expense)
+            db.session.commit()
+
+        except SQLAlchemyError:
+            db.session.rollback()
+
+            logger.exception(
+                "Database error while recording an expense."
+            )
+
+            flash(
+                "The expense could not be recorded. Please try again.",
+                "danger"
+            )
+
+            return redirect(url_for("expenses.create"))
 
         flash(
             "Expense recorded successfully.",
