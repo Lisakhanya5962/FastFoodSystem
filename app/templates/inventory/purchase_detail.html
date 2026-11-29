@@ -1,0 +1,225 @@
+
+{% extends "base.html" %}
+
+{% block title %}Purchase Details | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .page-title {
+        font-weight: 700;
+    }
+
+    .inventory-card {
+        border: 0;
+        border-radius: 12px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    .detail-label {
+        color: #6c757d;
+        font-size: 0.85rem;
+        margin-bottom: 5px;
+    }
+
+    .detail-value {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .purchase-total {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: #198754;
+    }
+
+    .table th {
+        white-space: nowrap;
+        font-size: 0.9rem;
+    }
+
+    .table td {
+        vertical-align: middle;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+
+        <div>
+            <a href="{{ url_for('inventory.purchase_history') }}"
+               class="btn btn-outline-secondary btn-sm mb-3">
+                <i class="bi bi-arrow-left me-1"></i>
+                Back to Purchase History
+            </a>
+
+            <h2 class="page-title">Purchase #{{ purchase.id }}</h2>
+
+            <p class="text-muted mb-0">
+                View the details of this recorded stock purchase.
+            </p>
+        </div>
+
+        <a href="{{ url_for('inventory.index') }}"
+           class="btn btn-outline-primary">
+            <i class="bi bi-box-seam me-1"></i>
+            Inventory
+        </a>
+
+    </div>
+
+    <!-- Purchase Information -->
+    <div class="card inventory-card mb-4">
+
+        <div class="card-body p-4">
+
+            <h5 class="mb-4">Purchase Information</h5>
+
+            <div class="row g-4">
+
+                <div class="col-md-4">
+                    <div class="detail-label">Purchase ID</div>
+                    <div class="detail-value">#{{ purchase.id }}</div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="detail-label">Supplier</div>
+                    <div class="detail-value">
+                        {{ purchase.supplier.name if purchase.supplier else "Unknown supplier" }}
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="detail-label">Invoice Number</div>
+                    <div class="detail-value">
+                        {{ purchase.invoice_number or "Not provided" }}
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="detail-label">Date Recorded</div>
+                    <div class="detail-value">
+                        {{ purchase.purchased_at.strftime("%d %b %Y %H:%M") if purchase.purchased_at else "Not available" }}
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="detail-label">Number of Items</div>
+                    <div class="detail-value">
+                        {{ purchase_items|length }}
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="detail-label">Total Purchase Amount</div>
+                    <div class="purchase-total">
+                        R{{ "%.2f"|format(purchase.total_amount) }}
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Purchased Items -->
+    <div class="card inventory-card">
+
+        <div class="card-body p-4">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">Purchased Ingredients</h5>
+
+                <span class="badge bg-secondary">
+                    {{ purchase_items|length }} items
+                </span>
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Ingredient</th>
+                            <th>Quantity</th>
+                            <th>Unit</th>
+                            <th>Unit Cost</th>
+                            <th>Line Total</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for item in purchase_items %}
+
+                            <tr>
+                                <td>{{ loop.index }}</td>
+
+                                <td>
+                                    <strong>
+                                        {{ item.ingredient.name if item.ingredient else "Unknown ingredient" }}
+                                    </strong>
+                                </td>
+
+                                <td>{{ "%.3f"|format(item.quantity) }}</td>
+
+                                <td>
+                                    {{ item.ingredient.unit if item.ingredient else "—" }}
+                                </td>
+
+                                <td>
+                                    R{{ "%.2f"|format(item.unit_cost) }}
+                                </td>
+
+                                <td class="fw-bold">
+                                    R{{ "%.2f"|format(item.quantity * item.unit_cost) }}
+                                </td>
+                            </tr>
+
+                        {% else %}
+
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">
+                                    No purchase items were found.
+                                </td>
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                    <tfoot class="table-light">
+                        <tr>
+                            <td colspan="5" class="text-end fw-bold">
+                                Purchase Total
+                            </td>
+
+                            <td class="purchase-total">
+                                R{{ "%.2f"|format(purchase.total_amount) }}
+                            </td>
+                        </tr>
+                    </tfoot>
+
+                </table>
+
+            </div>
+
+            <div class="alert alert-info mb-0 mt-3">
+                <i class="bi bi-info-circle me-2"></i>
+                This purchase is a permanent stock transaction record.
+                Its details are read-only.
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

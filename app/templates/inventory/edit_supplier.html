@@ -1,0 +1,123 @@
+
+{% extends "base.html" %}
+
+{% block title %}Edit Supplier | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .page-title {
+        font-weight: 700;
+    }
+
+    .inventory-card {
+        border: 0;
+        border-radius: 12px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <div class="mb-4">
+        <h2 class="page-title mb-1">Edit Supplier</h2>
+        <p class="text-muted mb-0">
+            Update supplier contact information.
+        </p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="alert"
+                        aria-label="Close">
+                </button>
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="card inventory-card">
+        <div class="card-header bg-white py-3">
+            <h5 class="fw-bold mb-0">Supplier Information</h5>
+        </div>
+
+        <div class="card-body p-4">
+            <form method="POST"
+                  action="{{ url_for('inventory.edit_supplier', supplier_id=supplier.id) }}">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <div class="row g-3">
+
+                    <div class="col-md-6">
+                        <label for="name" class="form-label">
+                            Supplier Name <span class="text-danger">*</span>
+                        </label>
+                        <input type="text"
+                               class="form-control"
+                               id="name"
+                               name="name"
+                               maxlength="150"
+                               value="{{ request.form.get('name', supplier.name) }}"
+                               required>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="contact_person" class="form-label">
+                            Contact Person
+                        </label>
+                        <input type="text"
+                               class="form-control"
+                               id="contact_person"
+                               name="contact_person"
+                               maxlength="120"
+                               value="{{ request.form.get('contact_person', supplier.contact_person or '') }}">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="phone" class="form-label">Phone Number</label>
+                        <input type="tel"
+                               class="form-control"
+                               id="phone"
+                               name="phone"
+                               maxlength="30"
+                               value="{{ request.form.get('phone', supplier.phone or '') }}">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="email" class="form-label">Email Address</label>
+                        <input type="email"
+                               class="form-control"
+                               id="email"
+                               name="email"
+                               maxlength="120"
+                               value="{{ request.form.get('email', supplier.email or '') }}">
+                    </div>
+
+                </div>
+
+                <hr class="my-4">
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        Update Supplier
+                    </button>
+
+                    <a href="{{ url_for('inventory.suppliers') }}"
+                       class="btn btn-outline-secondary">
+                        Cancel
+                    </a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

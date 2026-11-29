@@ -1,0 +1,329 @@
+
+{% extends "base.html" %}
+
+{% block title %}Record Stock Purchase | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .page-title {
+        font-weight: 700;
+    }
+
+    .inventory-card {
+        border: 0;
+        border-radius: 12px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    .form-label {
+        font-weight: 600;
+    }
+
+    .purchase-row {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 12px;
+    }
+
+    .total-display {
+        font-size: 1.5rem;
+        font-weight: 700;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <div class="mb-4">
+        <a href="{{ url_for('inventory.index') }}"
+           class="btn btn-outline-secondary btn-sm mb-3">
+            Back to Inventory
+        </a>
+
+        <h2 class="page-title">Record Stock Purchase</h2>
+
+        <p class="text-muted">
+            Record a supplier purchase and automatically update ingredient stock.
+        </p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="alert"
+                        aria-label="Close">
+                </button>
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="card inventory-card">
+        <div class="card-body p-4">
+
+            <form method="POST"
+                  action="{{ url_for('inventory.record_purchase') }}"
+                  id="purchaseForm">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <h5 class="mb-3">Purchase Information</h5>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="supplier_id" class="form-label">
+                            Supplier
+                        </label>
+
+                        <select id="supplier_id"
+                                name="supplier_id"
+                                class="form-select"
+                                required>
+                            <option value="">Select a supplier</option>
+
+                            {% for supplier in suppliers %}
+                                <option value="{{ supplier.id }}">
+                                    {{ supplier.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+
+                        {% if not suppliers %}
+                            <div class="form-text text-danger">
+                                No active suppliers found. Add or activate a supplier first.
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label for="invoice_number" class="form-label">
+                            Invoice Number
+                        </label>
+
+                        <input type="text"
+                               id="invoice_number"
+                               name="invoice_number"
+                               class="form-control"
+                               maxlength="100"
+                               placeholder="Optional supplier invoice number">
+                    </div>
+                </div>
+
+                <hr class="my-4">
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                    <div>
+                        <h5 class="mb-1">Purchased Ingredients</h5>
+                        <small class="text-muted">
+                            Add each ingredient and its purchased quantity.
+                        </small>
+                    </div>
+
+                    <button type="button"
+                            class="btn btn-outline-primary btn-sm"
+                            id="addRowButton">
+                        <i class="bi bi-plus-circle me-1"></i>
+                        Add Ingredient
+                    </button>
+                </div>
+
+                <div id="purchaseRows">
+
+                    <div class="purchase-row">
+                        <div class="row align-items-end">
+
+                            <div class="col-lg-5 col-md-12 mb-3">
+                                <label class="form-label">Ingredient</label>
+
+                                <select name="ingredient_id"
+                                        class="form-select ingredient-select"
+                                        required>
+                                    <option value="">Select an ingredient</option>
+
+                                    {% for ingredient in ingredients %}
+                                        <option value="{{ ingredient.id }}"
+                                                data-unit="{{ ingredient.unit }}">
+                                            {{ ingredient.name }} ({{ ingredient.unit }})
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-lg-2 col-md-4 mb-3">
+                                <label class="form-label">Quantity</label>
+
+                                <input type="number"
+                                       name="quantity"
+                                       class="form-control quantity-input"
+                                       min="0.001"
+                                       max="999999999.999"
+                                       step="0.001"
+                                       placeholder="0.000"
+                                       required>
+                            </div>
+
+                            <div class="col-lg-2 col-md-4 mb-3">
+                                <label class="form-label">Unit Cost (R)</label>
+
+                                <input type="number"
+                                       name="unit_cost"
+                                       class="form-control cost-input"
+                                       min="0"
+                                       max="99999999.99"
+                                       step="0.01"
+                                       placeholder="0.00"
+                                       required>
+                            </div>
+
+                            <div class="col-lg-2 col-md-3 mb-3">
+                                <label class="form-label">Line Total</label>
+
+                                <input type="text"
+                                       class="form-control line-total"
+                                       value="R 0.00"
+                                       readonly>
+                            </div>
+
+                            <div class="col-lg-1 col-md-1 mb-3">
+                                <button type="button"
+                                        class="btn btn-outline-danger remove-row"
+                                        title="Remove ingredient"
+                                        aria-label="Remove ingredient"
+                                        disabled>
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="alert alert-light border mt-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="fw-semibold">Estimated Purchase Total</span>
+                        <span class="total-display" id="purchaseTotal">R 0.00</span>
+                    </div>
+                    <small class="text-muted">
+                        This is a convenience calculation. The server calculates
+                        and validates the saved purchase total independently.
+                    </small>
+                </div>
+
+                <div class="alert alert-warning">
+                    <strong>Important:</strong>
+                    Saving this purchase will permanently increase the stock
+                    quantities and create stock movement records. Check all
+                    quantities and costs before submitting.
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit"
+                            class="btn btn-primary"
+                            {% if not suppliers or not ingredients %}disabled{% endif %}>
+                        <i class="bi bi-check-circle me-1"></i>
+                        Record Purchase
+                    </button>
+
+                    <a href="{{ url_for('inventory.index') }}"
+                       class="btn btn-outline-secondary">
+                        Cancel
+                    </a>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const rowsContainer = document.getElementById("purchaseRows");
+    const addRowButton = document.getElementById("addRowButton");
+    const totalDisplay = document.getElementById("purchaseTotal");
+
+    function updateRemoveButtons() {
+        const rows = rowsContainer.querySelectorAll(".purchase-row");
+
+        rows.forEach(function (row) {
+            const removeButton = row.querySelector(".remove-row");
+            removeButton.disabled = rows.length === 1;
+        });
+    }
+
+    function calculateTotals() {
+        let purchaseTotal = 0;
+
+        rowsContainer.querySelectorAll(".purchase-row").forEach(function (row) {
+            const quantityInput = row.querySelector(".quantity-input");
+            const costInput = row.querySelector(".cost-input");
+            const lineTotalInput = row.querySelector(".line-total");
+
+            const quantity = Number(quantityInput.value) || 0;
+            const cost = Number(costInput.value) || 0;
+            const lineTotal = quantity * cost;
+
+            purchaseTotal += lineTotal;
+            lineTotalInput.value = "R " + lineTotal.toFixed(2);
+        });
+
+        totalDisplay.textContent = "R " + purchaseTotal.toFixed(2);
+    }
+
+    function attachRowEvents(row) {
+        row.querySelectorAll(".quantity-input, .cost-input").forEach(function (input) {
+            input.addEventListener("input", calculateTotals);
+        });
+
+        row.querySelector(".remove-row").addEventListener("click", function () {
+            const rows = rowsContainer.querySelectorAll(".purchase-row");
+
+            if (rows.length > 1) {
+                row.remove();
+                updateRemoveButtons();
+                calculateTotals();
+            }
+        });
+    }
+
+    addRowButton.addEventListener("click", function () {
+        const firstRow = rowsContainer.querySelector(".purchase-row");
+        const newRow = firstRow.cloneNode(true);
+
+        newRow.querySelectorAll("input").forEach(function (input) {
+            if (input.classList.contains("line-total")) {
+                input.value = "R 0.00";
+            } else {
+                input.value = "";
+            }
+        });
+
+        newRow.querySelector(".ingredient-select").selectedIndex = 0;
+
+        rowsContainer.appendChild(newRow);
+
+        attachRowEvents(newRow);
+        updateRemoveButtons();
+        calculateTotals();
+    });
+
+    rowsContainer.querySelectorAll(".purchase-row").forEach(attachRowEvents);
+
+    updateRemoveButtons();
+    calculateTotals();
+});
+</script>
+{% endblock %}

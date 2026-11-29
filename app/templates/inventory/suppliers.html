@@ -1,0 +1,203 @@
+
+{% extends "base.html" %}
+
+{% block title %}Suppliers | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .page-title {
+        font-weight: 700;
+    }
+
+    .inventory-card {
+        border: 0;
+        border-radius: 12px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    .table th {
+        white-space: nowrap;
+        font-size: 0.9rem;
+    }
+
+    .table td {
+        vertical-align: middle;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="page-title mb-1">Supplier Management</h2>
+            <p class="text-muted mb-0">
+                Register suppliers and manage their contact information.
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('inventory.index') }}"
+               class="btn btn-outline-secondary">
+                Inventory Dashboard
+            </a>
+
+            <a href="{{ url_for('inventory.add_supplier') }}"
+               class="btn btn-primary">
+                Add Supplier
+            </a>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="alert"
+                        aria-label="Close">
+                </button>
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="card inventory-card mb-4">
+        <div class="card-body">
+            <form method="GET"
+                  action="{{ url_for('inventory.suppliers') }}"
+                  class="row g-3">
+
+                <div class="col-md-6">
+                    <label for="search" class="form-label">Search Supplier</label>
+                    <input type="text"
+                           id="search"
+                           name="search"
+                           class="form-control"
+                           placeholder="Enter supplier name..."
+                           value="{{ search }}">
+                </div>
+
+                <div class="col-md-3">
+                    <label for="status" class="form-label">Status</label>
+                    <select id="status" name="status" class="form-select">
+                        <option value="active"
+                            {% if status == "active" %}selected{% endif %}>
+                            Active
+                        </option>
+                        <option value="inactive"
+                            {% if status == "inactive" %}selected{% endif %}>
+                            Inactive
+                        </option>
+                        <option value="all"
+                            {% if status == "all" %}selected{% endif %}>
+                            All
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-md-3 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-dark w-100">
+                        Search
+                    </button>
+
+                    <a href="{{ url_for('inventory.suppliers') }}"
+                       class="btn btn-outline-secondary">
+                        Reset
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card inventory-card">
+        <div class="card-header bg-white py-3">
+            <h5 class="fw-bold mb-0">Registered Suppliers</h5>
+        </div>
+
+        <div class="card-body">
+            {% if suppliers %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Supplier</th>
+                                <th>Contact Person</th>
+                                <th>Phone</th>
+                                <th>Email</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for supplier in suppliers %}
+                                <tr>
+                                    <td>{{ supplier.id }}</td>
+
+                                    <td class="fw-semibold">
+                                        {{ supplier.name }}
+                                    </td>
+
+                                    <td>{{ supplier.contact_person or "â€”" }}</td>
+                                    <td>{{ supplier.phone or "â€”" }}</td>
+                                    <td>{{ supplier.email or "â€”" }}</td>
+
+                                    <td>
+                                        {% if supplier.is_active %}
+                                            <span class="badge bg-success">Active</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Inactive</span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <a href="{{ url_for('inventory.edit_supplier', supplier_id=supplier.id) }}"
+                                               class="btn btn-sm btn-outline-primary">
+                                                Edit
+                                            </a>
+
+                                            <form method="POST"
+                                                  action="{{ url_for('inventory.toggle_supplier', supplier_id=supplier.id) }}"
+                                                  onsubmit="return confirm('Are you sure you want to change this supplier status?');">
+
+                                                <input type="hidden"
+                                                       name="csrf_token"
+                                                       value="{{ csrf_token() }}">
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-secondary">
+                                                    {% if supplier.is_active %}
+                                                        Deactivate
+                                                    {% else %}
+                                                        Activate
+                                                    {% endif %}
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <h5 class="text-muted">No suppliers found.</h5>
+                    <p class="text-muted">
+                        Register your first supplier to start managing purchases.
+                    </p>
+
+                    <a href="{{ url_for('inventory.add_supplier') }}"
+                       class="btn btn-primary">
+                        Add First Supplier
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
