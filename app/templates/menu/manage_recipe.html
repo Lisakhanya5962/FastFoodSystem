@@ -1,0 +1,453 @@
+
+{% extends "base.html" %}
+
+{% block title %}Manage Recipe | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .recipe-card {
+        border: none;
+        border-radius: 16px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+    }
+
+    .recipe-heading {
+        color: #202938;
+        font-weight: 800;
+    }
+
+    .ingredient-row {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 15px;
+    }
+
+    .btn-primary {
+        background: #f97316;
+        border-color: #f97316;
+    }
+
+    .btn-primary:hover {
+        background: #ea580c;
+        border-color: #ea580c;
+    }
+
+    .quantity-input {
+        max-width: 180px;
+    }
+
+    .empty-state {
+        border: 1px dashed #cbd5e1;
+        border-radius: 12px;
+        padding: 30px;
+        text-align: center;
+        color: #64748b;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="recipe-heading">Manage Product Recipe</h2>
+            <p class="text-muted mb-0">
+                Define the ingredients and quantities required to prepare this product.
+            </p>
+        </div>
+
+        <a href="{{ url_for('menu.view_product', product_id=product.id) }}"
+           class="btn btn-outline-secondary">
+            Back to Product
+        </a>
+    </div>
+
+    <!-- PRODUCT DETAILS -->
+    <div class="card recipe-card mb-4">
+        <div class="card-body p-4">
+            <div class="text-muted small fw-semibold text-uppercase">
+                Selected Product
+            </div>
+
+            <h4 class="fw-bold mt-1 mb-1">{{ product.name }}</h4>
+
+            <div class="text-muted">
+                Product ID: #{{ product.id }}
+            </div>
+
+            <div class="text-muted small mt-2">
+                Current batch yield:
+                <strong>{{ product.recipe_batch_yield }} units</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- RECIPE FORM -->
+    <form method="POST"
+          action="{{ url_for('menu.manage_recipe', product_id=product.id) }}">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="card recipe-card mb-4">
+            <div class="card-body p-4">
+
+                <div class="mb-4">
+                    <label for="recipe_batch_yield" class="form-label fw-semibold">
+                        Batch Yield (number of products)
+                    </label>
+
+                    <input type="number"
+                           id="recipe_batch_yield"
+                           name="recipe_batch_yield"
+                           class="form-control"
+                           min="1"
+                           max="999999999"
+                           step="1"
+                           value="{{ product.recipe_batch_yield }}"
+                           required>
+
+                    <div class="form-text">
+                        Enter how many individual products one full batch produces.
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-1">Recipe Ingredients</h5>
+                        <p class="text-muted small mb-0">
+                            Quantities below apply to one full batch.
+                        </p>
+                    </div>
+
+                    <button type="button"
+                            class="btn btn-outline-primary btn-sm"
+                            id="addIngredientButton">
+                        + Add Ingredient
+                    </button>
+                </div>
+
+                <div id="ingredientRows">
+
+                    {% for recipe in recipes %}
+                    <div class="ingredient-row mb-3">
+                        <div class="row align-items-end g-3">
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Ingredient
+                                </label>
+
+                                <select name="ingredient_id"
+                                        class="form-select"
+                                        required>
+
+                                    <option value="{{ recipe.ingredient_id }}" selected>
+                                        {{ recipe.ingredient.name }}
+                                        {% if not recipe.ingredient.is_active %}
+                                            (Inactive)
+                                        {% endif %}
+                                    </option>
+
+                                    {% for ingredient in active_ingredients %}
+                                        {% if ingredient.id != recipe.ingredient_id %}
+                                        <option value="{{ ingredient.id }}">
+                                            {{ ingredient.name }}
+                                        </option>
+                                        {% endif %}
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">
+                                    Quantity Required ({{ recipe.ingredient.unit }})
+                                </label>
+
+                                <input type="number"
+                                       name="quantity_required"
+                                       class="form-control quantity-input"
+                                       min="0.001"
+                                       max="999999999.999"
+                                       step="0.001"
+                                       value="{{ '%.3f'|format(recipe.quantity_required) }}"
+                                       required>
+                            </div>
+
+                            <div class="col-md-2">
+                                <button type="button"
+                                        class="btn btn-outline-danger w-100 remove-ingredient">
+                                    Remove
+                                </button>
+                            </div>
+
+                        </div>
+                    </div>
+                    {% endfor %}
+
+                </div>
+
+                <div class="empty-state"
+                     id="emptyRecipeMessage"
+                     {% if recipes %}style="display: none;"{% endif %}>
+                    <h6 class="fw-bold">No ingredients added yet</h6>
+                    <p class="mb-0">
+                        Use Add Ingredient to build this product's recipe.
+                    </p>
+                </div>
+
+                <div class="text-muted small mt-3">
+                    Quantities must be greater than zero and support up to three decimal places.
+                    Duplicate ingredients are not allowed.
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary px-4">
+                Save Recipe
+            </button>
+
+            <a href="{{ url_for('menu.view_product', product_id=product.id) }}"
+               class="btn btn-outline-secondary">
+                Cancel
+            </a>
+        </div>
+    </form>
+
+    <!-- STOCK TRACKING SETTINGS -->
+    <div class="card recipe-card mt-4 mb-4">
+        <div class="card-body p-4">
+
+            <h5 class="fw-bold mb-2">
+                Automatic Ingredient Stock Tracking
+            </h5>
+
+            <p class="text-muted">
+                When enabled, accepting an order deducts the required ingredients
+                from inventory. Cancelling an accepted order restores the ingredients
+                that were consumed.
+            </p>
+
+            {% if product.stock_tracking_enabled %}
+
+                <div class="alert alert-success">
+                    <strong>Stock tracking is enabled.</strong>
+                    This product's recipe is used by the order workflow.
+                </div>
+
+                <form method="POST"
+                      action="{{ url_for('menu.update_stock_tracking', product_id=product.id) }}"
+                      onsubmit="return confirm('Disable automatic ingredient stock tracking for this product?');">
+
+                    <input type="hidden"
+                           name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <input type="hidden" name="action" value="disable">
+
+                    <button type="submit" class="btn btn-outline-danger">
+                        Disable Stock Tracking
+                    </button>
+                </form>
+
+            {% else %}
+
+                <div class="alert alert-warning">
+                    <strong>Stock tracking is disabled.</strong>
+                    Orders for this product will not automatically deduct ingredients.
+                </div>
+
+                <p class="fw-semibold mb-2">
+                    Before enabling, physically verify:
+                </p>
+
+                <ul>
+                    <li>Every ingredient and its measurement unit.</li>
+                    <li>The actual quantity of each ingredient used.</li>
+                    <li>The number of products produced by one full batch.</li>
+                    <li>That the recipe reflects the actual preparation process.</li>
+                </ul>
+
+                <form method="POST"
+                      action="{{ url_for('menu.update_stock_tracking', product_id=product.id) }}"
+                      onsubmit="return confirm('Enable automatic stock tracking using this recipe?');">
+
+                    <input type="hidden"
+                           name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <input type="hidden" name="action" value="enable">
+
+                    <div class="form-check mb-3">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               value="1"
+                               id="recipe_verified"
+                               name="recipe_verified"
+                               required>
+
+                        <label class="form-check-label fw-semibold"
+                               for="recipe_verified">
+                            I confirm that I have physically verified the recipe quantities,
+                            measurement units and batch yield.
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-success">
+                        Enable Stock Tracking
+                    </button>
+                </form>
+
+            {% endif %}
+
+        </div>
+    </div>
+
+</div>
+
+<!-- AVAILABLE INGREDIENT DATA -->
+<div id="ingredientData" hidden>
+    {% for ingredient in active_ingredients %}
+    <span
+        data-id="{{ ingredient.id }}"
+        data-name="{{ ingredient.name }}"
+        data-unit="{{ ingredient.unit }}">
+    </span>
+    {% endfor %}
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const ingredientRows = document.getElementById("ingredientRows");
+    const addButton = document.getElementById("addIngredientButton");
+    const emptyMessage = document.getElementById("emptyRecipeMessage");
+
+    const ingredientElements = document.querySelectorAll(
+        "#ingredientData [data-id]"
+    );
+
+    const ingredients = Array.from(ingredientElements).map(function (element) {
+        return {
+            id: Number(element.dataset.id),
+            name: element.dataset.name,
+            unit: element.dataset.unit
+        };
+    });
+
+    function updateEmptyMessage() {
+        const hasRows = ingredientRows.children.length > 0;
+        emptyMessage.style.display = hasRows ? "none" : "block";
+    }
+
+    function addIngredientRow() {
+
+        if (ingredientRows.children.length >= 100) {
+            alert("A recipe cannot contain more than 100 ingredients.");
+            return;
+        }
+
+        if (ingredients.length === 0) {
+            alert("There are no active ingredients available to add.");
+            return;
+        }
+
+        const row = document.createElement("div");
+        row.className = "ingredient-row mb-3";
+
+        const rowLayout = document.createElement("div");
+        rowLayout.className = "row align-items-end g-3";
+
+        const selectColumn = document.createElement("div");
+        selectColumn.className = "col-md-6";
+
+        const selectLabel = document.createElement("label");
+        selectLabel.className = "form-label fw-semibold";
+        selectLabel.textContent = "Ingredient";
+
+        const select = document.createElement("select");
+        select.name = "ingredient_id";
+        select.className = "form-select";
+        select.required = true;
+
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Choose an ingredient";
+        placeholder.selected = true;
+        placeholder.disabled = true;
+        select.appendChild(placeholder);
+
+        ingredients.forEach(function (ingredient) {
+            const option = document.createElement("option");
+            option.value = ingredient.id;
+            option.textContent = ingredient.name + " (" + ingredient.unit + ")";
+            select.appendChild(option);
+        });
+
+        selectColumn.appendChild(selectLabel);
+        selectColumn.appendChild(select);
+
+        const quantityColumn = document.createElement("div");
+        quantityColumn.className = "col-md-4";
+
+        const quantityLabel = document.createElement("label");
+        quantityLabel.className = "form-label fw-semibold";
+        quantityLabel.textContent = "Quantity Required";
+
+        const quantityInput = document.createElement("input");
+        quantityInput.type = "number";
+        quantityInput.name = "quantity_required";
+        quantityInput.className = "form-control quantity-input";
+        quantityInput.min = "0.001";
+        quantityInput.max = "999999999.999";
+        quantityInput.step = "0.001";
+        quantityInput.placeholder = "e.g. 0.250";
+        quantityInput.required = true;
+
+        quantityColumn.appendChild(quantityLabel);
+        quantityColumn.appendChild(quantityInput);
+
+        const buttonColumn = document.createElement("div");
+        buttonColumn.className = "col-md-2";
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "btn btn-outline-danger w-100 remove-ingredient";
+        removeButton.textContent = "Remove";
+
+        buttonColumn.appendChild(removeButton);
+
+        rowLayout.appendChild(selectColumn);
+        rowLayout.appendChild(quantityColumn);
+        rowLayout.appendChild(buttonColumn);
+
+        row.appendChild(rowLayout);
+        ingredientRows.appendChild(row);
+
+        updateEmptyMessage();
+    }
+
+    addButton.addEventListener("click", addIngredientRow);
+
+    ingredientRows.addEventListener("click", function (event) {
+
+        if (event.target.classList.contains("remove-ingredient")) {
+            const row = event.target.closest(".ingredient-row");
+
+            if (row) {
+                row.remove();
+            }
+
+            updateEmptyMessage();
+        }
+    });
+
+    updateEmptyMessage();
+});
+</script>
+
+{% endblock %}

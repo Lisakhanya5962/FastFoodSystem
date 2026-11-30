@@ -1,6 +1,6 @@
 
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING
 import secrets
 
 from flask import (
@@ -10,16 +10,27 @@ from flask import (
     abort,
     redirect,
     url_for,
-    flash
+    flash,
+    current_app
 )
 
 from flask_login import login_required, current_user
 
-from sqlalchemy import select, or_, func
+from sqlalchemy import select, or_, func, update
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.extensions import db
-from app.models import Order, Customer, OrderItem, Product, Payment
+from app.models import (
+    Order,
+    Customer,
+    OrderItem,
+    Product,
+    Payment,
+    Recipe,
+    Ingredient,
+    StockMovement,
+    OrderIngredientConsumption
+)
 
 
 orders_bp = Blueprint(
@@ -28,6 +39,10 @@ orders_bp = Blueprint(
     url_prefix="/orders"
 )
 
+
+# ==========================================================
+# ACCESS CONTROL
+# ==========================================================
 
 def staff_access_required():
     """Allow only administrators and kitchen staff."""
@@ -44,6 +59,10 @@ def admin_access_required():
     if current_user.role != "ADMIN":
         abort(403)
 
+
+# ==========================================================
+# GENERAL HELPERS
+# ==========================================================
 
 def utc_now():
     """Return current UTC time."""
@@ -70,17 +89,253 @@ def generate_order_number():
             return order_number
 
 
+# ==========================================================
+# INGREDIENT STOCK CONSUMPTION
+# ==========================================================
+
+def consume_order_ingredients(order):
+    """
+    Deduct recipe ingredients for products with stock tracking enabled.
+
+    The caller must commit the transaction. If anything fails,
+    the caller must roll back the entire transaction.
+    """
+
+    existing_consumption = db.session.scalar(
+        select(OrderIngredientConsumption.id)
+        .where(
+            OrderIngredientConsumption.order_id == order.id
+        )
+        .limit(1)
+    )
+
+    if existing_consumption is not None:
+        raise ValueError(
+            "Ingredient stock has already been deducted for this order."
+        )
+
+    for item in order.items:
+
+        product = item.product
+
+        if product is None:
+            raise ValueError(
+                f"Product information is missing for {item.product_name}."
+            )
+
+        # Products without stock tracking do not consume ingredients.
+        if not product.stock_tracking_enabled:
+            continue
+
+        if (
+            product.recipe_batch_yield is None
+            or product.recipe_batch_yield <= 0
+        ):
+            raise ValueError(
+                f"{product.name} has an invalid recipe batch yield."
+            )
+
+        recipes = db.session.scalars(
+            select(Recipe)
+            .where(
+                Recipe.product_id == product.id
+            )
+            .order_by(
+                Recipe.ingredient_id.asc()
+            )
+        ).all()
+
+        if not recipes:
+            raise ValueError(
+                f"{product.name} has no recipe. Stock cannot be deducted."
+            )
+
+        for recipe in recipes:
+
+            ingredient = db.session.get(
+                Ingredient,
+                recipe.ingredient_id
+            )
+
+            if ingredient is None or not ingredient.is_active:
+                raise ValueError(
+                    f"An ingredient in {product.name}'s recipe is unavailable."
+                )
+
+            if (
+                recipe.quantity_required is None
+                or recipe.quantity_required <= 0
+            ):
+                raise ValueError(
+                    f"{ingredient.name} has an invalid recipe quantity."
+                )
+
+            # Recipe quantities represent one recipe batch.
+            quantity_to_consume = (
+                Decimal(recipe.quantity_required)
+                * Decimal(item.quantity)
+                / Decimal(product.recipe_batch_yield)
+            )
+
+            # Round upward to the nearest 0.001.
+            quantity_to_consume = quantity_to_consume.quantize(
+                Decimal("0.001"),
+                rounding=ROUND_CEILING
+            )
+
+            if quantity_to_consume <= 0:
+                raise ValueError(
+                    f"Invalid consumption quantity for {ingredient.name}."
+                )
+
+            # Atomically deduct stock only when sufficient stock exists.
+            stock_update = db.session.execute(
+                update(Ingredient)
+                .where(
+                    Ingredient.id == ingredient.id,
+                    Ingredient.is_active.is_(True),
+                    Ingredient.quantity_on_hand >= quantity_to_consume
+                )
+                .values(
+                    quantity_on_hand=(
+                        Ingredient.quantity_on_hand - quantity_to_consume
+                    )
+                )
+            )
+
+            if stock_update.rowcount != 1:
+                raise ValueError(
+                    f"Insufficient stock for {ingredient.name}. "
+                    f"Required: {quantity_to_consume} {ingredient.unit}."
+                )
+
+            # Record the stock deduction.
+            db.session.add(
+                StockMovement(
+                    ingredient_id=ingredient.id,
+                    movement_type=StockMovement.Type.SALE,
+                    quantity=-quantity_to_consume,
+                    reference=order.order_number,
+                    notes=(
+                        f"Ingredient consumption for "
+                        f"order item #{item.id}."
+                    ),
+                    created_by=current_user.id
+                )
+            )
+
+            # Save an exact snapshot for future restoration.
+            db.session.add(
+                OrderIngredientConsumption(
+                    order_id=order.id,
+                    order_item_id=item.id,
+                    ingredient_id=ingredient.id,
+                    ingredient_name=ingredient.name,
+                    ingredient_unit=ingredient.unit,
+                    quantity_consumed=quantity_to_consume,
+                    returned_quantity=Decimal("0")
+                )
+            )
+
+
+# ==========================================================
+# INGREDIENT STOCK RESTORATION
+# ==========================================================
+
+def restore_order_ingredients(order):
+    """
+    Restore ingredients previously deducted for an accepted order.
+
+    Only the outstanding quantity is restored. This prevents
+    the same ingredient quantity from being returned twice.
+    """
+
+    consumptions = db.session.scalars(
+        select(OrderIngredientConsumption)
+        .where(
+            OrderIngredientConsumption.order_id == order.id
+        )
+        .order_by(
+            OrderIngredientConsumption.id.asc()
+        )
+    ).all()
+
+    for consumption in consumptions:
+
+        quantity_to_return = (
+            Decimal(consumption.quantity_consumed)
+            - Decimal(consumption.returned_quantity)
+        )
+
+        if quantity_to_return <= 0:
+            continue
+
+        # Prevent an overflow beyond the supported Numeric(12,3) range.
+        maximum_stock = Decimal("999999999.999")
+
+        stock_update = db.session.execute(
+            update(Ingredient)
+            .where(
+                Ingredient.id == consumption.ingredient_id,
+                Ingredient.quantity_on_hand
+                <= maximum_stock - quantity_to_return
+            )
+            .values(
+                quantity_on_hand=(
+                    Ingredient.quantity_on_hand + quantity_to_return
+                )
+            )
+        )
+
+        if stock_update.rowcount != 1:
+            raise ValueError(
+                f"Could not restore stock for "
+                f"{consumption.ingredient_name}."
+            )
+
+        # Record the stock restoration.
+        db.session.add(
+            StockMovement(
+                ingredient_id=consumption.ingredient_id,
+                movement_type=StockMovement.Type.RETURN,
+                quantity=quantity_to_return,
+                reference=order.order_number,
+                notes=(
+                    f"Ingredient restoration for cancelled "
+                    f"order item #{consumption.order_item_id}."
+                ),
+                created_by=current_user.id
+            )
+        )
+
+        # Update the restoration snapshot.
+        consumption.returned_quantity = (
+            Decimal(consumption.returned_quantity)
+            + quantity_to_return
+        )
+
+
+# ==========================================================
+# CREATE ORDER PAGE
+# ==========================================================
+
 def render_create_order_page():
     """Load customers and available products for the order form."""
 
     customers = db.session.scalars(
-        select(Customer).order_by(Customer.full_name.asc())
+        select(Customer).order_by(
+            Customer.full_name.asc()
+        )
     ).all()
 
     products = db.session.scalars(
         select(Product)
-        .where(Product.is_available.is_(True))
-        .order_by(Product.name.asc())
+        .where(
+            Product.is_available.is_(True)
+        )
+        .order_by(
+            Product.name.asc()
+        )
     ).all()
 
     return render_template(
@@ -90,14 +345,23 @@ def render_create_order_page():
     )
 
 
+# ==========================================================
+# ORDER LIST
+# ==========================================================
+
 @orders_bp.route("/")
 @login_required
 def index():
 
     staff_access_required()
 
-    search_query = request.args.get("search", "").strip()
-    selected_status = request.args.get("status", "").strip()
+    search_query = request.args.get(
+        "search", ""
+    ).strip()
+
+    selected_status = request.args.get(
+        "status", ""
+    ).strip()
 
     statuses = [
         Order.Status.NEW,
@@ -151,19 +415,25 @@ def index():
     )
 
     new_orders = db.session.scalar(
-        select(func.count()).select_from(Order).where(
+        select(func.count())
+        .select_from(Order)
+        .where(
             Order.status == Order.Status.NEW
         )
     )
 
     preparing_orders = db.session.scalar(
-        select(func.count()).select_from(Order).where(
+        select(func.count())
+        .select_from(Order)
+        .where(
             Order.status == Order.Status.PREPARING
         )
     )
 
     ready_orders = db.session.scalar(
-        select(func.count()).select_from(Order).where(
+        select(func.count())
+        .select_from(Order)
+        .where(
             Order.status == Order.Status.READY
         )
     )
@@ -181,6 +451,10 @@ def index():
     )
 
 
+# ==========================================================
+# CREATE ORDER
+# ==========================================================
+
 @orders_bp.route("/create", methods=["GET", "POST"])
 @login_required
 def create():
@@ -194,22 +468,36 @@ def create():
     # 1. Validate customer
     # --------------------------------------------------
 
-    customer_id = request.form.get("customer_id", "").strip()
+    customer_id = request.form.get(
+        "customer_id", ""
+    ).strip()
 
     if customer_id:
 
         try:
             customer_id = int(customer_id)
+
         except (TypeError, ValueError):
 
-            flash("Please select a valid customer.", "danger")
+            flash(
+                "Please select a valid customer.",
+                "danger"
+            )
+
             return redirect(url_for("orders.create"))
 
-        customer = db.session.get(Customer, customer_id)
+        customer = db.session.get(
+            Customer,
+            customer_id
+        )
 
         if customer is None:
 
-            flash("The selected customer could not be found.", "danger")
+            flash(
+                "The selected customer could not be found.",
+                "danger"
+            )
+
             return redirect(url_for("orders.create"))
 
     else:
@@ -233,7 +521,11 @@ def create():
 
         if len(customer_name) > 120 or len(customer_phone) > 30:
 
-            flash("Customer details are too long.", "danger")
+            flash(
+                "Customer details are too long.",
+                "danger"
+            )
+
             return redirect(url_for("orders.create"))
 
         customer = Customer(
@@ -261,12 +553,19 @@ def create():
 
     if len(product_ids) > 30:
 
-        flash("An order cannot contain more than 30 product lines.", "danger")
+        flash(
+            "An order cannot contain more than 30 product lines.",
+            "danger"
+        )
+
         return redirect(url_for("orders.create"))
 
     order_lines = []
 
-    for product_id_value, quantity_value in zip(product_ids, quantities):
+    for product_id_value, quantity_value in zip(
+        product_ids,
+        quantities
+    ):
 
         try:
             product_id = int(product_id_value)
@@ -274,22 +573,37 @@ def create():
 
         except (TypeError, ValueError):
 
-            flash("Invalid product or quantity entered.", "danger")
+            flash(
+                "Invalid product or quantity entered.",
+                "danger"
+            )
+
             return redirect(url_for("orders.create"))
 
-        if product_id <= 0 or quantity < 1 or quantity > 999:
+        if (
+            product_id <= 0
+            or quantity < 1
+            or quantity > 999
+        ):
 
-            flash("Product quantities must be between 1 and 999.", "danger")
+            flash(
+                "Product quantities must be between 1 and 999.",
+                "danger"
+            )
+
             return redirect(url_for("orders.create"))
 
-        order_lines.append((product_id, quantity))
+        order_lines.append(
+            (product_id, quantity)
+        )
 
     # --------------------------------------------------
-    # 3. Retrieve available products from the database
+    # 3. Retrieve available products
     # --------------------------------------------------
 
     requested_product_ids = {
-        product_id for product_id, quantity in order_lines
+        product_id
+        for product_id, quantity in order_lines
     }
 
     available_products = db.session.scalars(
@@ -326,9 +640,16 @@ def create():
 
         unit_price = Decimal(str(product.selling_price))
 
-        if unit_price < Decimal("0.00"):
+        if (
+            not unit_price.is_finite()
+            or unit_price < Decimal("0.00")
+        ):
 
-            flash("A product has an invalid selling price.", "danger")
+            flash(
+                "A product has an invalid selling price.",
+                "danger"
+            )
+
             return redirect(url_for("orders.create"))
 
         subtotal = unit_price * quantity
@@ -343,18 +664,30 @@ def create():
             "subtotal": subtotal
         })
 
-    order_total = order_total.quantize(Decimal("0.01"))
+    order_total = order_total.quantize(
+        Decimal("0.01")
+    )
 
     if order_total > Decimal("99999999.99"):
 
-        flash("The order total exceeds the supported amount.", "danger")
+        flash(
+            "The order total exceeds the supported amount.",
+            "danger"
+        )
+
         return redirect(url_for("orders.create"))
 
-    notes = request.form.get("notes", "").strip()
+    notes = request.form.get(
+        "notes", ""
+    ).strip()
 
     if len(notes) > 1000:
 
-        flash("Order notes cannot exceed 1000 characters.", "danger")
+        flash(
+            "Order notes cannot exceed 1000 characters.",
+            "danger"
+        )
+
         return redirect(url_for("orders.create"))
 
     # --------------------------------------------------
@@ -398,20 +731,32 @@ def create():
         )
 
         return redirect(
-            url_for("orders.view_order", order_id=order.id)
+            url_for(
+                "orders.view_order",
+                order_id=order.id
+            )
         )
 
     except Exception:
 
         db.session.rollback()
 
+        current_app.logger.exception(
+            "Failed to create order."
+        )
+
         flash(
-            "Unable to create the order. No order changes were saved. Please try again.",
+            "Unable to create the order. "
+            "No order changes were saved. Please try again.",
             "danger"
         )
 
         return redirect(url_for("orders.create"))
 
+
+# ==========================================================
+# VIEW ORDER
+# ==========================================================
 
 @orders_bp.route("/<int:order_id>")
 @login_required
@@ -421,7 +766,9 @@ def view_order(order_id):
 
     stmt = (
         select(Order)
-        .where(Order.id == order_id)
+        .where(
+            Order.id == order_id
+        )
         .options(
             joinedload(Order.customer),
             selectinload(Order.items).joinedload(OrderItem.product),
@@ -440,18 +787,27 @@ def view_order(order_id):
     )
 
 
+# ==========================================================
+# UPDATE ORDER STATUS
+# ==========================================================
+
 @orders_bp.route("/<int:order_id>/status", methods=["POST"])
 @login_required
 def update_status(order_id):
 
     staff_access_required()
 
-    order = db.session.get(Order, order_id)
+    order = db.session.get(
+        Order,
+        order_id
+    )
 
     if order is None:
         abort(404)
 
-    new_status = request.form.get("status", "").strip()
+    new_status = request.form.get(
+        "status", ""
+    ).strip()
 
     allowed_transitions = {
         Order.Status.NEW: [
@@ -477,7 +833,9 @@ def update_status(order_id):
         Order.Status.CANCELLED: []
     }
 
-    if new_status not in allowed_transitions.get(order.status, []):
+    if new_status not in allowed_transitions.get(
+        order.status, []
+    ):
 
         flash(
             "Invalid order status transition.",
@@ -485,7 +843,10 @@ def update_status(order_id):
         )
 
         return redirect(
-            url_for("orders.view_order", order_id=order.id)
+            url_for(
+                "orders.view_order",
+                order_id=order.id
+            )
         )
 
     # Payment must be confirmed before collection.
@@ -499,32 +860,60 @@ def update_status(order_id):
             )
 
             return redirect(
-                url_for("orders.view_order", order_id=order.id)
+                url_for(
+                    "orders.view_order",
+                    order_id=order.id
+                )
             )
-
-    # Update order status.
-    order.status = new_status
-
-    # Record timestamps.
-    if new_status == Order.Status.ACCEPTED:
-
-        order.accepted_by = current_user.id
-        order.accepted_at = utc_now()
-
-    elif new_status == Order.Status.PREPARING:
-
-        order.preparing_at = utc_now()
-
-    elif new_status == Order.Status.READY:
-
-        order.ready_at = utc_now()
-
-    elif new_status == Order.Status.COLLECTED:
-
-        order.collected_at = utc_now()
 
     try:
 
+        # --------------------------------------------------
+        # ACCEPT ORDER: deduct recipe ingredients
+        # --------------------------------------------------
+
+        if new_status == Order.Status.ACCEPTED:
+
+            consume_order_ingredients(order)
+
+            order.accepted_by = current_user.id
+            order.accepted_at = utc_now()
+
+        # --------------------------------------------------
+        # CANCEL ACCEPTED ORDER: restore deducted ingredients
+        # --------------------------------------------------
+
+        elif (
+            new_status == Order.Status.CANCELLED
+            and order.status == Order.Status.ACCEPTED
+        ):
+
+            restore_order_ingredients(order)
+
+        # --------------------------------------------------
+        # Update order status
+        # --------------------------------------------------
+
+        order.status = new_status
+
+        # --------------------------------------------------
+        # Record timestamps
+        # --------------------------------------------------
+
+        if new_status == Order.Status.PREPARING:
+
+            order.preparing_at = utc_now()
+
+        elif new_status == Order.Status.READY:
+
+            order.ready_at = utc_now()
+
+        elif new_status == Order.Status.COLLECTED:
+
+            order.collected_at = utc_now()
+
+        # Stock movements, consumption snapshots and status
+        # changes are committed together.
         db.session.commit()
 
         flash(
@@ -532,20 +921,40 @@ def update_status(order_id):
             "success"
         )
 
-    except Exception:
+    except ValueError as error:
 
         db.session.rollback()
 
         flash(
-            "Unable to update the order. Please try again.",
+            str(error),
+            "danger"
+        )
+
+    except Exception:
+
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Failed to update order status or ingredient stock."
+        )
+
+        flash(
+            "Unable to update the order. "
+            "No stock changes were saved.",
             "danger"
         )
 
     return redirect(
-        url_for("orders.view_order", order_id=order.id)
+        url_for(
+            "orders.view_order",
+            order_id=order_id
+        )
     )
 
 
+# ==========================================================
+# RECORD PAYMENT
+# ==========================================================
 
 @orders_bp.route("/<int:order_id>/payment", methods=["POST"])
 @login_required
@@ -556,48 +965,117 @@ def record_payment(order_id):
 
     order = db.session.scalar(
         select(Order)
-        .where(Order.id == order_id)
-        .options(joinedload(Order.payment))
+        .where(
+            Order.id == order_id
+        )
+        .options(
+            joinedload(Order.payment)
+        )
     )
 
     if order is None:
         abort(404)
 
     if order.status == Order.Status.CANCELLED:
-        flash("Payments cannot be recorded for cancelled orders.", "danger")
-        return redirect(url_for("orders.view_order", order_id=order.id))
 
-    if order.payment_status == Order.PaymentStatus.PAID or order.payment:
-        flash("A payment has already been recorded for this order.", "warning")
-        return redirect(url_for("orders.view_order", order_id=order.id))
+        flash(
+            "Payments cannot be recorded for cancelled orders.",
+            "danger"
+        )
 
-    method = request.form.get("method", "").strip().upper()
-    amount_input = request.form.get("amount", "").strip()
+        return redirect(
+            url_for(
+                "orders.view_order",
+                order_id=order.id
+            )
+        )
 
-    if method not in (Payment.Method.CASH, Payment.Method.CARD):
-        flash("Please select a valid payment method.", "danger")
-        return redirect(url_for("orders.view_order", order_id=order.id))
+    if (
+        order.payment_status == Order.PaymentStatus.PAID
+        or order.payment
+    ):
+
+        flash(
+            "A payment has already been recorded for this order.",
+            "warning"
+        )
+
+        return redirect(
+            url_for(
+                "orders.view_order",
+                order_id=order.id
+            )
+        )
+
+    method = request.form.get(
+        "method", ""
+    ).strip().upper()
+
+    amount_input = request.form.get(
+        "amount", ""
+    ).strip()
+
+    if method not in (
+        Payment.Method.CASH,
+        Payment.Method.CARD
+    ):
+
+        flash(
+            "Please select a valid payment method.",
+            "danger"
+        )
+
+        return redirect(
+            url_for(
+                "orders.view_order",
+                order_id=order.id
+            )
+        )
 
     try:
+
         amount = Decimal(amount_input)
 
         if not amount.is_finite() or amount <= 0:
             raise ValueError
 
-        amount = amount.quantize(Decimal("0.01"))
+        amount = amount.quantize(
+            Decimal("0.01")
+        )
 
     except (ValueError, ArithmeticError):
-        flash("Please enter a valid payment amount.", "danger")
-        return redirect(url_for("orders.view_order", order_id=order.id))
 
-    expected_amount = Decimal(order.total_amount).quantize(Decimal("0.01"))
+        flash(
+            "Please enter a valid payment amount.",
+            "danger"
+        )
+
+        return redirect(
+            url_for(
+                "orders.view_order",
+                order_id=order.id
+            )
+        )
+
+    expected_amount = Decimal(
+        order.total_amount
+    ).quantize(
+        Decimal("0.01")
+    )
 
     if amount != expected_amount:
+
         flash(
             f"Payment must match the order total of R {expected_amount:.2f}.",
             "danger"
         )
-        return redirect(url_for("orders.view_order", order_id=order.id))
+
+        return redirect(
+            url_for(
+                "orders.view_order",
+                order_id=order.id
+            )
+        )
 
     payment = Payment(
         order_id=order.id,
@@ -610,6 +1088,7 @@ def record_payment(order_id):
     order.payment_status = Order.PaymentStatus.PAID
 
     try:
+
         db.session.add(payment)
         db.session.commit()
 
@@ -619,11 +1098,22 @@ def record_payment(order_id):
         )
 
     except Exception:
+
         db.session.rollback()
+
+        current_app.logger.exception(
+            "Failed to record payment for order %s.",
+            order.order_number
+        )
 
         flash(
             "Unable to record payment. Please try again.",
             "danger"
         )
 
-    return redirect(url_for("orders.view_order", order_id=order.id))
+    return redirect(
+        url_for(
+            "orders.view_order",
+            order_id=order.id
+        )
+    )

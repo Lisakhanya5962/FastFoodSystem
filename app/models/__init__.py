@@ -52,6 +52,18 @@ class Product(db.Model):
     name = db.Column(db.String(150), nullable=False)
     description = db.Column(db.Text)
     selling_price = db.Column(db.Numeric(10, 2), nullable=False)
+    recipe_batch_yield = db.Column(
+        db.Integer,
+        nullable=False,
+        default=1,
+        server_default="1"
+    )
+    stock_tracking_enabled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default="0"
+    )
     image_filename = db.Column(db.String(255))
     is_available = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(
@@ -375,3 +387,73 @@ class Notification(db.Model):
     )
 
     order = db.relationship("Order")
+
+
+class OrderIngredientConsumption(db.Model):
+    __tablename__ = "order_ingredient_consumptions"
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            "order_item_id",
+            "ingredient_id",
+            name="uq_order_item_ingredient_consumption",
+        ),
+        db.CheckConstraint(
+            "quantity_consumed > 0",
+            name="ck_consumption_quantity_positive",
+        ),
+        db.CheckConstraint(
+            "returned_quantity >= 0",
+            name="ck_consumption_returned_nonnegative",
+        ),
+        db.CheckConstraint(
+            "returned_quantity <= quantity_consumed",
+            name="ck_consumption_returned_not_exceed_consumed",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+
+    order_id = db.Column(
+        db.Integer,
+        db.ForeignKey("orders.id"),
+        nullable=False,
+        index=True,
+    )
+
+    order_item_id = db.Column(
+        db.Integer,
+        db.ForeignKey("order_items.id"),
+        nullable=False,
+    )
+
+    ingredient_id = db.Column(
+        db.Integer,
+        db.ForeignKey("ingredients.id"),
+        nullable=False,
+    )
+
+    ingredient_name = db.Column(db.String(120), nullable=False)
+    ingredient_unit = db.Column(db.String(30), nullable=False)
+
+    quantity_consumed = db.Column(
+        db.Numeric(12, 3),
+        nullable=False,
+    )
+
+    returned_quantity = db.Column(
+        db.Numeric(12, 3),
+        nullable=False,
+        default=Decimal("0"),
+        server_default="0",
+    )
+
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+    order = db.relationship("Order")
+    order_item = db.relationship("OrderItem")
+    ingredient = db.relationship("Ingredient")
