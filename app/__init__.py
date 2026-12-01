@@ -7,7 +7,7 @@ from flask import Flask
 from flask_login import LoginManager
 
 from config import Config
-from app.extensions import db, migrate, csrf
+from app.extensions import db, migrate, csrf, mail
 
 
 login_manager = LoginManager()
@@ -50,6 +50,7 @@ def create_app(test_config=None):
     db.init_app(app)
     migrate.init_app(app, db)
     csrf.init_app(app)
+    mail.init_app(app)
 
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
@@ -58,6 +59,7 @@ def create_app(test_config=None):
 
     from app.routes.auth import auth_bp
     from app.routes.dashboard import dashboard_bp
+    from app.routes.customer import customer_bp
     from app.routes.menu import menu_bp
     from app.routes.orders import orders_bp
     from app.routes.kitchen import kitchen_bp
@@ -68,6 +70,7 @@ def create_app(test_config=None):
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(customer_bp)
     app.register_blueprint(menu_bp)
     app.register_blueprint(orders_bp)
     app.register_blueprint(kitchen_bp)

@@ -1,0 +1,288 @@
+
+{% extends "base.html" %}
+
+{% block title %}Browse Menu | FastFoodSystem{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Our Menu</h2>
+            <p class="text-muted">Choose your favourite meals and drinks.</p>
+        </div>
+        <a href="{{ url_for('customer.order_history') }}"
+           class="btn btn-outline-secondary">
+            My Orders
+        </a>
+    </div>
+
+    {% if categories %}
+    <div class="mb-4 d-flex flex-wrap gap-2">
+        <a href="#all-products" class="btn btn-outline-secondary btn-sm">
+            All Categories
+        </a>
+        {% for category in categories %}
+        <a href="#category-{{ category.id }}"
+           class="btn btn-outline-secondary btn-sm">
+            {{ category.name }}
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+
+        <div class="col-lg-8">
+            <div id="all-products"></div>
+
+            {% if products %}
+                {% for category in categories %}
+                    {% set category_products = products | selectattr('category_id', 'equalto', category.id) | list %}
+
+                    {% if category_products %}
+                    <section id="category-{{ category.id }}" class="mb-5">
+                        <h4 class="mb-3">{{ category.name }}</h4>
+
+                        <div class="row g-3">
+                            {% for product in category_products %}
+                            <div class="col-sm-6 col-xl-4">
+                                <div class="card h-100 shadow-sm">
+
+                                    {% if product.image_filename %}
+                                    <img
+                                        src="{{ url_for('static', filename='uploads/products/' ~ product.image_filename) }}"
+                                        class="card-img-top"
+                                        alt="{{ product.name }}"
+                                        style="height:180px;object-fit:cover;">
+                                    {% endif %}
+
+                                    <div class="card-body d-flex flex-column">
+                                        <h5>{{ product.name }}</h5>
+
+                                        <p class="text-muted">
+                                            {{ product.description or 'Freshly prepared for you.' }}
+                                        </p>
+
+                                        <div class="mt-auto">
+                                            <h5 class="text-success">
+                                                R{{ "%.2f"|format(product.selling_price) }}
+                                            </h5>
+
+                                            <button
+                                                type="button"
+                                                class="btn btn-primary w-100 add-to-cart"
+                                                data-id="{{ product.id }}"
+                                                data-name="{{ product.name }}"
+                                                data-price="{{ product.selling_price }}">
+                                                Add to Cart
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+                    {% endif %}
+                {% endfor %}
+            {% else %}
+                <div class="alert alert-info">
+                    No products are currently available.
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm sticky-top" style="top:20px;">
+                <div class="card-header">
+                    <h5 class="mb-0">Your Shopping Cart</h5>
+                </div>
+
+                <div class="card-body">
+                    <div id="cart-items">
+                        <p class="text-muted">Your cart is empty.</p>
+                    </div>
+
+                    <hr>
+
+                    <div class="d-flex justify-content-between">
+                        <strong>Total</strong>
+                        <strong id="cart-total">R0.00</strong>
+                    </div>
+
+                    <form method="POST"
+                          action="{{ url_for('customer.checkout') }}"
+                          id="checkout-form"
+                          class="mt-3">
+
+                        <input type="hidden"
+                               name="csrf_token"
+                               value="{{ csrf_token() }}">
+
+                        <div id="cart-inputs"></div>
+
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">
+                                Order notes (optional)
+                            </label>
+                            <textarea
+                                name="notes"
+                                id="notes"
+                                class="form-control"
+                                rows="2"
+                                maxlength="1000"
+                                placeholder="Any special instructions?"></textarea>
+                        </div>
+
+                        <button type="submit"
+                                id="checkout-button"
+                                class="btn btn-success w-100"
+                                disabled>
+                            Place Order
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const cart = new Map();
+
+    const cartItems = document.getElementById("cart-items");
+    const cartInputs = document.getElementById("cart-inputs");
+    const cartTotal = document.getElementById("cart-total");
+    const checkoutButton = document.getElementById("checkout-button");
+    const checkoutForm = document.getElementById("checkout-form");
+
+    function money(value) {
+        return "R" + value.toFixed(2);
+    }
+
+    function renderCart() {
+        cartItems.replaceChildren();
+        cartInputs.replaceChildren();
+
+        let total = 0;
+
+        if (cart.size === 0) {
+            const emptyMessage = document.createElement("p");
+            emptyMessage.className = "text-muted";
+            emptyMessage.textContent = "Your cart is empty.";
+            cartItems.appendChild(emptyMessage);
+        }
+
+        cart.forEach(function (item, id) {
+            const subtotal = item.price * item.quantity;
+            total += subtotal;
+
+            const row = document.createElement("div");
+            row.className = "border-bottom py-2";
+
+            const name = document.createElement("strong");
+            name.textContent = item.name;
+
+            const details = document.createElement("div");
+            details.className = "small text-muted";
+            details.textContent =
+                money(item.price) + " × " + item.quantity +
+                " = " + money(subtotal);
+
+            const controls = document.createElement("div");
+            controls.className = "d-flex gap-2 align-items-center mt-2";
+
+            const decrease = document.createElement("button");
+            decrease.type = "button";
+            decrease.className = "btn btn-sm btn-outline-secondary";
+            decrease.textContent = "−";
+            decrease.setAttribute("aria-label", "Decrease quantity");
+            decrease.addEventListener("click", function () {
+                item.quantity -= 1;
+                if (item.quantity <= 0) cart.delete(id);
+                renderCart();
+            });
+
+            const quantity = document.createElement("span");
+            quantity.textContent = item.quantity;
+
+            const increase = document.createElement("button");
+            increase.type = "button";
+            increase.className = "btn btn-sm btn-outline-secondary";
+            increase.textContent = "+";
+            increase.setAttribute("aria-label", "Increase quantity");
+            increase.disabled = item.quantity >= 999;
+            increase.addEventListener("click", function () {
+                if (item.quantity < 999) item.quantity += 1;
+                renderCart();
+            });
+
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "btn btn-sm btn-outline-danger ms-auto";
+            remove.textContent = "Remove";
+            remove.addEventListener("click", function () {
+                cart.delete(id);
+                renderCart();
+            });
+
+            controls.append(decrease, quantity, increase, remove);
+            row.append(name, details, controls);
+            cartItems.appendChild(row);
+
+            const productInput = document.createElement("input");
+            productInput.type = "hidden";
+            productInput.name = "product_id[]";
+            productInput.value = id;
+
+            const quantityInput = document.createElement("input");
+            quantityInput.type = "hidden";
+            quantityInput.name = "quantity[]";
+            quantityInput.value = item.quantity;
+
+            cartInputs.append(productInput, quantityInput);
+        });
+
+        cartTotal.textContent = money(total);
+        checkoutButton.disabled = cart.size === 0;
+    }
+
+    document.querySelectorAll(".add-to-cart").forEach(function (button) {
+        button.addEventListener("click", function () {
+            const id = Number(button.dataset.id);
+            const name = button.dataset.name;
+            const price = Number(button.dataset.price);
+
+            if (!Number.isInteger(id) || !Number.isFinite(price) || price <= 0) {
+                return;
+            }
+
+            if (cart.has(id)) {
+                const item = cart.get(id);
+                if (item.quantity < 999) item.quantity += 1;
+            } else {
+                cart.set(id, {
+                    name: name,
+                    price: price,
+                    quantity: 1
+                });
+            }
+
+            renderCart();
+        });
+    });
+
+    checkoutForm.addEventListener("submit", function (event) {
+        if (cart.size === 0 || cart.size > 30) {
+            event.preventDefault();
+            alert("Please add between 1 and 30 different products.");
+        }
+    });
+
+    renderCart();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,98 @@
+
+{% extends "base.html" %}
+
+{% block title %}My Orders | FastFoodSystem{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>My Orders</h2>
+            <p class="text-muted mb-0">
+                View and track your orders.
+            </p>
+        </div>
+
+        <a href="{{ url_for('customer.menu') }}"
+           class="btn btn-primary">
+            Browse Menu
+        </a>
+    </div>
+
+    {% if orders %}
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Order Number</th>
+                            <th>Date</th>
+                            <th>Total</th>
+                            <th>Payment</th>
+                            <th>Order Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for order in orders %}
+                        <tr>
+
+                            <td>{{ order.order_number }}</td>
+
+                            <td>
+                                {{ order.created_at.strftime('%d %b %Y %H:%M') }}
+                            </td>
+
+                            <td>
+                                R{{ "%.2f"|format(order.total_amount) }}
+                            </td>
+
+                            <td>
+                                {{ order.payment_status }}
+                            </td>
+
+                            <td>
+                                {% if order.status == 'READY' %}
+                                    <span class="badge bg-success">Ready</span>
+                                {% elif order.status == 'CANCELLED' %}
+                                    <span class="badge bg-danger">Cancelled</span>
+                                {% elif order.status == 'COLLECTED' %}
+                                    <span class="badge bg-secondary">Collected</span>
+                                {% else %}
+                                    <span class="badge bg-primary">{{ order.status }}</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <a href="{{ url_for('customer.view_order', order_id=order.id) }}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    View Order
+                                </a>
+                            </td>
+
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    {% else %}
+
+    <div class="alert alert-info">
+        You haven't placed any orders yet.
+    </div>
+
+    {% endif %}
+
+</div>
+{% endblock %}
