@@ -1,0 +1,323 @@
+
+{% extends "base.html" %}
+
+{% block title %}My Account | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .customer-account {
+        max-width: 1050px;
+        margin: 0 auto;
+        padding: 10px 0 30px;
+        color: #263247;
+    }
+
+    .account-heading {
+        margin-bottom: 25px;
+    }
+
+    .account-heading h1 {
+        font-size: 28px;
+        font-weight: 800;
+        margin-bottom: 7px;
+    }
+
+    .account-heading p {
+        color: #718096;
+        margin: 0;
+    }
+
+    .account-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px;
+    }
+
+    .account-card {
+        background: #fff;
+        border: 1px solid #e8edf3;
+        border-radius: 16px;
+        padding: 25px;
+        box-shadow: 0 5px 18px rgba(20, 35, 55, .04);
+    }
+
+    .account-card h2 {
+        font-size: 19px;
+        font-weight: 800;
+        margin-bottom: 7px;
+    }
+
+    .account-card .card-description {
+        color: #718096;
+        font-size: 13px;
+        margin-bottom: 22px;
+    }
+
+    .account-card .form-label {
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .account-card .form-control {
+        min-height: 45px;
+        border-radius: 9px;
+        border-color: #dfe5ed;
+    }
+
+    .account-card .form-control:focus {
+        border-color: #e76f00;
+        box-shadow: 0 0 0 3px rgba(231, 111, 0, .12);
+    }
+
+    .account-save-btn {
+        background: #e76f00;
+        color: white;
+        border: 0;
+        border-radius: 9px;
+        padding: 11px 20px;
+        font-weight: 700;
+    }
+
+    .account-save-btn:hover {
+        background: #c75f00;
+        color: white;
+    }
+
+    .account-security-note {
+        background: #fff7ed;
+        border-radius: 9px;
+        padding: 12px;
+        color: #8a4b12;
+        font-size: 12px;
+        margin-top: 18px;
+    }
+
+    .account-details {
+        margin-top: 22px;
+        background: #fff;
+        border: 1px solid #e8edf3;
+        border-radius: 16px;
+        padding: 22px 25px;
+    }
+
+    .account-details h2 {
+        font-size: 17px;
+        font-weight: 800;
+        margin-bottom: 15px;
+    }
+
+    .account-detail-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 15px;
+        padding: 11px 0;
+        border-bottom: 1px solid #edf0f4;
+        font-size: 13px;
+    }
+
+    .account-detail-row:last-child {
+        border-bottom: 0;
+    }
+
+    .account-detail-label {
+        color: #718096;
+    }
+
+    .account-detail-value {
+        font-weight: 700;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 768px) {
+        .account-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .account-heading h1 {
+            font-size: 24px;
+        }
+
+        .account-card {
+            padding: 20px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="customer-account">
+
+    <div class="account-heading">
+        <h1>My Account</h1>
+        <p>Manage your personal information and keep your account secure.</p>
+    </div>
+
+    <div class="account-grid">
+
+        <!-- PROFILE INFORMATION -->
+        <section class="account-card">
+            <h2>Personal Information</h2>
+            <p class="card-description">
+                Update your name and contact information.
+            </p>
+
+            <form method="POST" action="{{ url_for('customer.account') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="update_profile">
+
+                <div class="mb-3">
+                    <label for="full_name" class="form-label">Full name</label>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="full_name"
+                        name="full_name"
+                        maxlength="120"
+                        value="{{ current_user.full_name }}"
+                        required
+                    >
+                </div>
+
+                <div class="mb-3">
+                    <label for="username" class="form-label">Username</label>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="username"
+                        name="username"
+                        maxlength="80"
+                        value="{{ current_user.username }}"
+                        required
+                    >
+                </div>
+
+                <div class="mb-3">
+                    <label for="email" class="form-label">Email address</label>
+                    <input
+                        type="email"
+                        class="form-control"
+                        id="email"
+                        name="email"
+                        maxlength="120"
+                        value="{{ current_user.email or '' }}"
+                        required
+                    >
+                </div>
+
+                <div class="mb-4">
+                    <label for="phone" class="form-label">Phone number</label>
+                    <input
+                        type="tel"
+                        class="form-control"
+                        id="phone"
+                        name="phone"
+                        maxlength="30"
+                        value="{{ customer.phone }}"
+                        required
+                    >
+                </div>
+
+                <button type="submit" class="btn account-save-btn">
+                    Save Changes
+                </button>
+            </form>
+        </section>
+
+        <!-- PASSWORD SECURITY -->
+        <section class="account-card">
+            <h2>Password & Security</h2>
+            <p class="card-description">
+                Change your password to protect your account.
+            </p>
+
+            <form method="POST" action="{{ url_for('customer.account') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="change_password">
+
+                <div class="mb-3">
+                    <label for="current_password" class="form-label">
+                        Current password
+                    </label>
+                    <input
+                        type="password"
+                        class="form-control"
+                        id="current_password"
+                        name="current_password"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
+
+                <div class="mb-3">
+                    <label for="new_password" class="form-label">
+                        New password
+                    </label>
+                    <input
+                        type="password"
+                        class="form-control"
+                        id="new_password"
+                        name="new_password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                    >
+                </div>
+
+                <div class="mb-4">
+                    <label for="confirm_password" class="form-label">
+                        Confirm new password
+                    </label>
+                    <input
+                        type="password"
+                        class="form-control"
+                        id="confirm_password"
+                        name="confirm_password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                    >
+                </div>
+
+                <button type="submit" class="btn account-save-btn">
+                    Update Password
+                </button>
+            </form>
+
+            <div class="account-security-note">
+                <strong>Security tip:</strong>
+                Use a unique password with at least 8 characters.
+            </div>
+        </section>
+
+    </div>
+
+    <!-- ACCOUNT INFORMATION -->
+    <section class="account-details">
+        <h2>Account Information</h2>
+
+        <div class="account-detail-row">
+            <span class="account-detail-label">Account type</span>
+            <span class="account-detail-value">Customer</span>
+        </div>
+
+        <div class="account-detail-row">
+            <span class="account-detail-label">Username</span>
+            <span class="account-detail-value">{{ current_user.username }}</span>
+        </div>
+
+        <div class="account-detail-row">
+            <span class="account-detail-label">Account status</span>
+            <span class="account-detail-value">Active</span>
+        </div>
+
+        <div class="account-detail-row">
+            <span class="account-detail-label">Member since</span>
+            <span class="account-detail-value">
+                {{ current_user.created_at.strftime('%d %B %Y') }}
+            </span>
+        </div>
+    </section>
+
+</div>
+{% endblock %}

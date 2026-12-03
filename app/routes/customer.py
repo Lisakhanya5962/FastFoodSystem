@@ -13,6 +13,7 @@ from flask import (
 from flask_login import login_required, current_user
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
 from app.models import (
@@ -57,6 +58,19 @@ def customer_required():
 def dashboard():
     customer = customer_required()
 
+    categories = db.session.scalars(
+        select(Category)
+        .where(Category.is_active.is_(True))
+        .order_by(Category.name)
+    ).all()
+
+    products = db.session.scalars(
+        select(Product)
+        .where(Product.is_available.is_(True))
+        .order_by(Product.created_at.desc())
+        .limit(8)
+    ).all()
+
     recent_orders = db.session.scalars(
         select(Order)
         .where(Order.customer_id == customer.id)
@@ -68,10 +82,10 @@ def dashboard():
     return render_template(
         "customer/dashboard.html",
         customer=customer,
+        categories=categories,
+        products=products,
         recent_orders=recent_orders,
     )
-
-
 @customer_bp.route("/menu")
 @login_required
 def menu():
@@ -136,6 +150,120 @@ def view_order(order_id):
         order=order,
     )
 
+
+# ---------------------------------------------------------
+# CUSTOMER ACCOUNT
+# ---------------------------------------------------------
+
+@customer_bp.route("/account", methods=["GET", "POST"])
+@login_required
+def account():
+    customer = customer_required()
+
+    if request.method == "POST":
+        action = request.form.get("action", "").strip()
+
+        if action == "update_profile":
+            full_name = request.form.get("full_name", "").strip()
+            username = request.form.get("username", "").strip()
+            email = request.form.get("email", "").strip().lower()
+            phone = request.form.get("phone", "").strip()
+
+            if not all([full_name, username, email, phone]):
+                flash("Please complete all profile fields.", "danger")
+                return redirect(url_for("customer.account"))
+
+            if len(full_name) > 120:
+                flash("Full name must not exceed 120 characters.", "danger")
+                return redirect(url_for("customer.account"))
+
+            if len(username) > 80:
+                flash("Username must not exceed 80 characters.", "danger")
+                return redirect(url_for("customer.account"))
+
+            if len(email) > 120:
+                flash("Email must not exceed 120 characters.", "danger")
+                return redirect(url_for("customer.account"))
+
+            if len(phone) > 30:
+                flash("Phone number must not exceed 30 characters.", "danger")
+                return redirect(url_for("customer.account"))
+
+            existing_user = db.session.scalar(
+                select(User).where(
+                    User.id != current_user.id,
+                    (
+                        (User.username == username)
+                        | (User.email == email)
+                    )
+                )
+            )
+
+            if existing_user:
+                flash(
+                    "That username or email address is already registered.",
+                    "danger",
+                )
+                return redirect(url_for("customer.account"))
+
+            try:
+                current_user.full_name = full_name
+                current_user.username = username
+                current_user.email = email
+
+                customer.full_name = full_name
+                customer.phone = phone
+
+                db.session.commit()
+                flash("Your profile has been updated successfully.", "success")
+
+            except Exception:
+                db.session.rollback()
+                flash("Your profile could not be updated. Please try again.", "danger")
+
+            return redirect(url_for("customer.account"))
+
+        elif action == "change_password":
+            current_password = request.form.get("current_password", "")
+            new_password = request.form.get("new_password", "")
+            confirm_password = request.form.get("confirm_password", "")
+
+            if not current_password or not new_password or not confirm_password:
+                flash("Please complete all password fields.", "danger")
+                return redirect(url_for("customer.account"))
+
+            if not check_password_hash(
+                current_user.password_hash, current_password
+            ):
+                flash("Your current password is incorrect.", "danger")
+                return redirect(url_for("customer.account"))
+
+            if len(new_password) < 8:
+                flash("Your new password must contain at least 8 characters.", "danger")
+                return redirect(url_for("customer.account"))
+
+            if new_password != confirm_password:
+                flash("The new passwords do not match.", "danger")
+                return redirect(url_for("customer.account"))
+
+            try:
+                current_user.password_hash = generate_password_hash(new_password)
+                db.session.commit()
+                flash("Your password has been changed successfully.", "success")
+
+            except Exception:
+                db.session.rollback()
+                flash("Your password could not be changed. Please try again.", "danger")
+
+            return redirect(url_for("customer.account"))
+
+        flash("Invalid account action.", "danger")
+        return redirect(url_for("customer.account"))
+
+    return render_template(
+        "customer/account.html",
+        customer=customer,
+    )
 
 
 # ---------------------------------------------------------

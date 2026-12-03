@@ -1,120 +1,633 @@
 
 {% extends "base.html" %}
 
-{% block title %}My Dashboard | FastFoodSystem{% endblock %}
+{% block title %}Home | FastFoodSystem{% endblock %}
+
+{% block extra_css %}
+<style>
+    .app-body:has(.customer-home) > .sidebar {
+        display: none !important;
+    }
+
+    .app-body:has(.customer-home) .main-content {
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .app-body:has(.customer-home) .main-area {
+        width: 100%;
+    }
+
+    .app-body:has(.customer-home) footer {
+        display: none !important;
+    }
+
+    .customer-home {
+        --customer-orange: #e76f00;
+        --customer-navy: #172235;
+        background: #f6f6f6;
+        min-height: 100vh;
+        padding-bottom: 20px;
+        color: #202124;
+    }
+
+    .customer-container {
+        max-width: 1250px;
+        margin: auto;
+        padding: 28px 24px;
+    }
+
+    .customer-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 28px;
+    }
+
+    .customer-brand {
+        font-size: 25px;
+        font-weight: 900;
+        color: var(--customer-navy);
+        letter-spacing: -1px;
+    }
+
+    .customer-brand span {
+        color: var(--customer-orange);
+    }
+
+    .customer-welcome {
+        color: #6b7280;
+        font-size: 14px;
+        margin-top: 4px;
+    }
+
+    .customer-order-link {
+        background: var(--customer-orange);
+        color: white;
+        text-decoration: none;
+        padding: 11px 18px;
+        border-radius: 9px;
+        font-weight: 700;
+        font-size: 14px;
+        white-space: nowrap;
+    }
+
+    .customer-order-link:hover {
+        background: #c75f00;
+        color: white;
+    }
+
+    .customer-hero {
+        background: var(--customer-navy);
+        color: white;
+        border-radius: 20px;
+        padding: 42px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 25px;
+        overflow: hidden;
+        position: relative;
+        margin-bottom: 35px;
+    }
+
+    .customer-hero-content {
+        max-width: 620px;
+        position: relative;
+        z-index: 1;
+    }
+
+    .customer-hero-tag {
+        display: inline-block;
+        background: rgba(231, 111, 0, .2);
+        color: #ffad5c;
+        padding: 7px 12px;
+        border-radius: 30px;
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 16px;
+    }
+
+    .customer-hero h1 {
+        font-size: clamp(32px, 5vw, 52px);
+        font-weight: 900;
+        line-height: 1.08;
+        margin: 0 0 14px;
+        letter-spacing: -1.5px;
+    }
+
+    .customer-hero h1 span {
+        color: #ff922e;
+    }
+
+    .customer-hero p {
+        color: #d4d9e2;
+        font-size: 16px;
+        margin-bottom: 24px;
+        line-height: 1.6;
+    }
+
+    .customer-primary-btn {
+        display: inline-block;
+        background: var(--customer-orange);
+        color: white;
+        text-decoration: none;
+        padding: 13px 22px;
+        border-radius: 9px;
+        font-weight: 800;
+        transition: .2s;
+    }
+
+    .customer-primary-btn:hover {
+        background: #ff8518;
+        color: white;
+        transform: translateY(-2px);
+    }
+
+    .customer-hero-decoration {
+        font-size: clamp(90px, 15vw, 170px);
+        opacity: .95;
+        transform: rotate(-12deg);
+        padding: 0 20px;
+    }
+
+    .customer-section {
+        margin-bottom: 38px;
+    }
+
+    .customer-section-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 18px;
+    }
+
+    .customer-section-heading h2 {
+        font-size: 23px;
+        font-weight: 900;
+        color: var(--customer-navy);
+        margin: 0;
+    }
+
+    .customer-section-heading a {
+        color: var(--customer-orange);
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 14px;
+    }
+
+    .customer-category-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 14px;
+    }
+
+    .customer-category {
+        background: white;
+        border: 1px solid #ececec;
+        border-radius: 13px;
+        padding: 20px 12px;
+        text-align: center;
+        text-decoration: none;
+        color: var(--customer-navy);
+        font-weight: 800;
+        transition: .2s;
+    }
+
+    .customer-category:hover {
+        border-color: var(--customer-orange);
+        transform: translateY(-3px);
+        color: var(--customer-orange);
+        box-shadow: 0 7px 20px rgba(0,0,0,.06);
+    }
+
+    .customer-category-icon {
+        display: block;
+        font-size: 29px;
+        margin-bottom: 9px;
+    }
+
+    .customer-product-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 18px;
+    }
+
+    .customer-product-card {
+        background: white;
+        border-radius: 15px;
+        overflow: hidden;
+        border: 1px solid #ededed;
+        transition: .2s;
+    }
+
+    .customer-product-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 25px rgba(0,0,0,.07);
+    }
+
+    .customer-product-image {
+        height: 165px;
+        background: #f0f0f0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+
+    .customer-product-image img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .customer-product-placeholder {
+        font-size: 58px;
+    }
+
+    .customer-product-info {
+        padding: 17px;
+    }
+
+    .customer-product-info h3 {
+        font-size: 17px;
+        font-weight: 900;
+        color: var(--customer-navy);
+        margin: 0 0 7px;
+    }
+
+    .customer-product-info p {
+        font-size: 13px;
+        color: #777;
+        line-height: 1.5;
+        min-height: 39px;
+        margin-bottom: 13px;
+    }
+
+    .customer-product-bottom {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .customer-product-price {
+        font-weight: 900;
+        color: var(--customer-orange);
+        font-size: 17px;
+    }
+
+    .customer-add-btn {
+        background: var(--customer-navy);
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        padding: 9px 12px;
+        font-size: 12px;
+        font-weight: 800;
+        text-decoration: none;
+    }
+
+    .customer-add-btn:hover {
+        background: var(--customer-orange);
+        color: white;
+    }
+
+    .customer-orders-card {
+        background: white;
+        border: 1px solid #ededed;
+        border-radius: 15px;
+        overflow: hidden;
+    }
+
+    .customer-order-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        padding: 17px 20px;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .customer-order-row:last-child {
+        border-bottom: 0;
+    }
+
+    .customer-order-number {
+        font-weight: 800;
+        color: var(--customer-navy);
+        margin-bottom: 4px;
+    }
+
+    .customer-order-date {
+        color: #888;
+        font-size: 12px;
+    }
+
+    .customer-order-total {
+        font-weight: 900;
+        color: var(--customer-orange);
+        text-align: right;
+    }
+
+    .customer-status {
+        display: inline-block;
+        background: #fff1e5;
+        color: #b65300;
+        border-radius: 30px;
+        padding: 5px 10px;
+        font-size: 11px;
+        font-weight: 800;
+        margin-top: 5px;
+    }
+
+    .customer-empty {
+        padding: 30px 20px;
+        text-align: center;
+        color: #777;
+    }
+
+    .customer-account {
+        background: white;
+        border: 1px solid #ededed;
+        border-radius: 15px;
+        padding: 20px;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .customer-account-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: #fff0e2;
+        color: var(--customer-orange);
+        display: grid;
+        place-items: center;
+        font-size: 22px;
+    }
+
+    .customer-account strong {
+        color: var(--customer-navy);
+    }
+
+    .customer-account small {
+        display: block;
+        color: #777;
+        margin-top: 4px;
+    }
+
+
+    @media (max-width: 650px) {
+        .customer-container {
+            padding: 20px 15px;
+        }
+
+        .customer-topbar {
+            align-items: flex-start;
+        }
+
+        .customer-brand {
+            font-size: 21px;
+        }
+
+        .customer-order-link {
+            padding: 9px 12px;
+            font-size: 12px;
+        }
+
+        .customer-hero {
+            padding: 29px 23px;
+            border-radius: 15px;
+        }
+
+        .customer-hero-decoration {
+            display: none;
+        }
+
+        .customer-hero h1 {
+            font-size: 36px;
+        }
+
+        .customer-category-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .customer-product-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 11px;
+        }
+
+        .customer-product-image {
+            height: 125px;
+        }
+
+        .customer-product-info {
+            padding: 12px;
+        }
+
+        .customer-product-info h3 {
+            font-size: 14px;
+        }
+
+        .customer-product-info p {
+            font-size: 12px;
+        }
+
+        .customer-product-bottom {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .customer-add-btn {
+            width: 100%;
+            text-align: center;
+        }
+
+        .customer-order-row {
+            padding: 15px;
+        }
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container py-4">
+<div class="customer-home">
+    <div class="customer-container">
 
-    <div class="mb-4">
-        <h2>Welcome, {{ customer.full_name }}!</h2>
-        <p class="text-muted">
-            Welcome to your FastFoodSystem customer dashboard.
-        </p>
-    </div>
-
-    <div class="row g-3 mb-4">
-
-        <div class="col-md-4">
-            <a href="{{ url_for('customer.menu') }}"
-               class="card text-decoration-none h-100 shadow-sm">
-                <div class="card-body">
-                    <h5>Browse Menu</h5>
-                    <p class="text-muted mb-0">
-                        Explore available meals and drinks.
-                    </p>
-                </div>
-            </a>
-        </div>
-
-        <div class="col-md-4">
-            <a href="{{ url_for('customer.order_history') }}"
-               class="card text-decoration-none h-100 shadow-sm">
-                <div class="card-body">
-                    <h5>My Orders</h5>
-                    <p class="text-muted mb-0">
-                        View your previous and current orders.
-                    </p>
-                </div>
-            </a>
-        </div>
-
-        <div class="col-md-4">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <h5>My Account</h5>
-                    <p class="text-muted mb-0">
-                        {{ customer.full_name }}<br>
-                        {{ current_user.email }}
-                    </p>
+        <header class="customer-topbar">
+            <div>
+                <div class="customer-brand">FASTFOOD<span>SYSTEM</span></div>
+                <div class="customer-welcome">
+                    Welcome back, {{ customer.full_name }}!
                 </div>
             </div>
-        </div>
+            <a href="{{ url_for('customer.order_history') }}"
+               class="customer-order-link">
+                My Orders
+            </a>
+        </header>
 
-    </div>
-
-    <div class="card shadow-sm">
-        <div class="card-header">
-            <h5 class="mb-0">Recent Orders</h5>
-        </div>
-
-        <div class="card-body">
-
-            {% if recent_orders %}
-
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle">
-
-                        <thead>
-                            <tr>
-                                <th>Order Number</th>
-                                <th>Date</th>
-                                <th>Total</th>
-                                <th>Status</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {% for order in recent_orders %}
-                            <tr>
-                                <td>{{ order.order_number }}</td>
-                                <td>
-                                    {{ order.created_at.strftime('%d %b %Y %H:%M') }}
-                                </td>
-                                <td>R{{ "%.2f"|format(order.total_amount) }}</td>
-                                <td>{{ order.status }}</td>
-                                <td>
-                                    <a href="{{ url_for('customer.view_order', order_id=order.id) }}"
-                                       class="btn btn-sm btn-outline-primary">
-                                        Track Order
-                                    </a>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-
-                    </table>
-                </div>
-
-                <a href="{{ url_for('customer.order_history') }}">
-                    View all orders
-                </a>
-
-            {% else %}
-
-                <p class="text-muted mb-0">
-                    You haven't placed any orders yet.
-                    <a href="{{ url_for('customer.menu') }}">
-                        Browse the menu
-                    </a>
-                    to get started.
+        <section class="customer-hero">
+            <div class="customer-hero-content">
+                <span class="customer-hero-tag">Freshly prepared for you</span>
+                <h1>Good food.<br><span>Good mood.</span></h1>
+                <p>
+                    Your favourite meals are just a few clicks away.
+                    Browse our menu and place your order for collection.
                 </p>
+                <a href="{{ url_for('customer.menu') }}"
+                   class="customer-primary-btn">
+                    Explore Our Menu →
+                </a>
+            </div>
+            <div class="customer-hero-decoration" aria-hidden="true">🍔</div>
+        </section>
 
-            {% endif %}
+        <section class="customer-section">
+            <div class="customer-section-heading">
+                <h2>Explore Categories</h2>
+                <a href="{{ url_for('customer.menu') }}">View menu →</a>
+            </div>
 
-        </div>
+            <div class="customer-category-grid">
+                {% for category in categories %}
+                    <a class="customer-category"
+                       href="{{ url_for('customer.menu') }}#category-{{ category.id }}">
+                        <span class="customer-category-icon">
+                            {% set category_name = category.name|lower %}
+                         {% if 'meal' in category_name %}🍛
+{% elif 'meat' in category_name %}🥩
+{% elif 'burger' in category_name %}🍔
+{% elif 'chip' in category_name or 'fries' in category_name %}🍟
+{% elif 'chicken' in category_name %}🍗
+{% elif 'drink' in category_name %}🥤
+{% elif 'sandwich' in category_name %}🥪
+{% elif 'hot dog' in category_name %}🌭
+{% elif 'breakfast' in category_name %}🍳
+{% elif 'snack' in category_name %}🍿
+{% elif 'sausage' in category_name %}🌭
+{% else %}🍽️
+{% endif %}
+                        </span>
+                        {{ category.name }}
+                    </a>
+                {% else %}
+                    <p>No categories are available yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="customer-section">
+            <div class="customer-section-heading">
+                <h2>Popular on Our Menu</h2>
+                <a href="{{ url_for('customer.menu') }}">See all →</a>
+            </div>
+
+            <div class="customer-product-grid">
+                {% for product in products %}
+                    <article class="customer-product-card">
+                        <div class="customer-product-image">
+                            {% if product.image_filename %}
+                                <img
+                                    src="{{ url_for('static', filename='uploads/products/' ~ product.image_filename) }}"
+                                    alt="{{ product.name }}"
+                                    loading="lazy">
+                            {% else %}
+                                <span class="customer-product-placeholder">🍽️</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="customer-product-info">
+                            <h3>{{ product.name }}</h3>
+                            <p>
+                                {{ product.description or 'Freshly prepared for you.' }}
+                            </p>
+                            <div class="customer-product-bottom">
+                                <span class="customer-product-price">
+                                    R{{ "%.2f"|format(product.selling_price) }}
+                                </span>
+                                <a href="{{ url_for('customer.menu') }}"
+                                   class="customer-add-btn">
+                                    Order Now
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                {% else %}
+                    <div class="customer-empty">
+                        No products are available right now. Please check again soon.
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="customer-section">
+            <div class="customer-section-heading">
+                <h2>Your Recent Orders</h2>
+                <a href="{{ url_for('customer.order_history') }}">View all →</a>
+            </div>
+
+            <div class="customer-orders-card">
+                {% for order in recent_orders %}
+                    <div class="customer-order-row">
+                        <div>
+                            <div class="customer-order-number">
+                                {{ order.order_number }}
+                            </div>
+                            <div class="customer-order-date">
+                                {{ order.created_at.strftime('%d %b %Y, %H:%M') }}
+                            </div>
+                            <span class="customer-status">
+                                {{ order.status.value if order.status.value is defined else order.status }}
+                            </span>
+                        </div>
+
+                        <div>
+                            <div class="customer-order-total">
+                                R{{ "%.2f"|format(order.total_amount) }}
+                            </div>
+                            <a href="{{ url_for('customer.view_order', order_id=order.id) }}"
+                               class="small text-decoration-none">
+                                Track order →
+                            </a>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="customer-empty">
+                        <div style="font-size: 35px; margin-bottom: 10px;">🛍️</div>
+                        <strong>No orders yet</strong>
+                        <p class="mb-3">Your next favourite meal is waiting for you.</p>
+                        <a href="{{ url_for('customer.menu') }}"
+                           class="customer-primary-btn">
+                            Browse Menu
+                        </a>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="customer-section" id="account">
+            <div class="customer-section-heading">
+                <h2>Your Account</h2>
+            </div>
+            <div class="customer-account">
+                <div class="customer-account-icon">👤</div>
+                <div>
+                    <strong>{{ customer.full_name }}</strong>
+                    <small>{{ current_user.email }}</small>
+                </div>
+            </div>
+        </section>
+
     </div>
+
 
 </div>
 {% endblock %}

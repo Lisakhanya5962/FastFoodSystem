@@ -3,37 +3,417 @@
 
 {% block title %}Track Order | FastFoodSystem{% endblock %}
 
-{% block content %}
-<div class="container py-4">
+{% block extra_css %}
+<style>
+.order-detail {
+    --order-orange: #e76f00;
+    --order-navy: #172235;
+    --order-muted: #718096;
+    color: var(--order-navy);
+}
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
+.order-detail .page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+}
+
+.order-detail .eyebrow {
+    color: var(--order-orange);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+
+.order-detail .page-heading h2 {
+    font-size: clamp(24px, 4vw, 32px);
+    font-weight: 800;
+    margin-bottom: 5px;
+}
+
+.order-detail .order-number {
+    color: var(--order-muted);
+    font-size: 14px;
+}
+
+.order-detail .panel {
+    background: #fff;
+    border: 1px solid #e9edf2;
+    border-radius: 16px;
+    box-shadow: 0 5px 20px rgba(23, 34, 53, .045);
+    margin-bottom: 20px;
+    overflow: hidden;
+}
+
+.order-detail .panel-header {
+    padding: 19px 22px;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.order-detail .panel-header h5 {
+    font-size: 16px;
+    font-weight: 800;
+    margin: 0;
+}
+
+.order-detail .panel-body {
+    padding: 22px;
+}
+
+.order-detail .order-table {
+    margin-bottom: 0;
+}
+
+.order-detail .order-table th {
+    color: var(--order-muted);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    white-space: nowrap;
+    border-bottom-color: #edf0f4;
+    padding: 13px 10px;
+}
+
+.order-detail .order-table td {
+    padding: 16px 10px;
+    vertical-align: middle;
+    border-color: #f0f2f5;
+    font-size: 14px;
+}
+
+.order-detail .product-name {
+    font-weight: 700;
+    color: var(--order-navy);
+}
+
+.order-detail .order-total {
+    background: #fff8f1;
+    color: var(--order-navy);
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.order-detail .order-total th {
+    padding: 17px 10px;
+    border: 0;
+}
+
+.order-detail .progress-status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 12px;
+    background: #f7f9fc;
+    margin-bottom: 20px;
+}
+
+.order-detail .status-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    border-radius: 13px;
+    background: #fff0e2;
+    font-size: 22px;
+}
+
+.order-detail .status-title {
+    font-size: 16px;
+    font-weight: 800;
+    margin-bottom: 3px;
+}
+
+.order-detail .status-description {
+    color: var(--order-muted);
+    font-size: 13px;
+    margin: 0;
+}
+
+.order-detail .timeline {
+    position: relative;
+    padding-left: 8px;
+}
+
+.order-detail .timeline-step {
+    position: relative;
+    display: flex;
+    gap: 14px;
+    min-height: 65px;
+}
+
+.order-detail .timeline-step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 23px;
+    height: calc(100% - 23px);
+    width: 2px;
+    background: #e6eaf0;
+}
+
+.order-detail .timeline-dot {
+    position: relative;
+    z-index: 1;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 2px solid #dce2ea;
+    background: #fff;
+}
+
+.order-detail .timeline-step.completed .timeline-dot {
+    background: var(--order-orange);
+    border-color: var(--order-orange);
+}
+
+.order-detail .timeline-step.completed:not(:last-child)::before {
+    background: var(--order-orange);
+}
+
+.order-detail .timeline-label {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 3px;
+}
+
+.order-detail .timeline-description {
+    color: var(--order-muted);
+    font-size: 12px;
+    margin: 0;
+}
+
+.order-detail .info-row {
+    padding: 12px 0;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.order-detail .info-row:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.order-detail .info-label {
+    color: var(--order-muted);
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+.order-detail .info-value {
+    font-size: 14px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.order-detail .payment-total {
+    font-size: 25px;
+    font-weight: 800;
+    color: var(--order-orange);
+}
+
+.order-detail .payment-status {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    background: #fff3df;
+    color: #9a5900;
+}
+
+.order-detail .payment-status.paid {
+    background: #e7f7ed;
+    color: #187443;
+}
+
+.order-detail .payment-status.refunded {
+    background: #f0edff;
+    color: #6146a5;
+}
+
+.order-detail .payment-status.pending {
+    background: #fff3df;
+    color: #9a5900;
+}
+
+.order-detail .btn-back {
+    border-radius: 10px;
+    font-weight: 700;
+    padding: 10px 16px;
+}
+
+.order-detail .btn-menu {
+    background: var(--order-orange);
+    border-color: var(--order-orange);
+    color: #fff;
+    border-radius: 10px;
+    font-weight: 700;
+}
+
+.order-detail .btn-menu:hover {
+    background: #c75f00;
+    border-color: #c75f00;
+    color: #fff;
+}
+
+.order-detail .help-note {
+    background: #f7f9fc;
+    border-radius: 12px;
+    padding: 15px;
+    color: var(--order-muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+@media (max-width: 767px) {
+    .order-detail .page-heading {
+        align-items: flex-start;
+    }
+
+    .order-detail .page-heading .btn {
+        width: 100%;
+    }
+
+    .order-detail .panel-body {
+        padding: 16px;
+    }
+
+    .order-detail .panel-header {
+        padding: 16px;
+    }
+
+    .order-detail .order-table {
+        min-width: 520px;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3 order-detail">
+
+    <div class="page-heading">
         <div>
+            <div class="eyebrow">Your order</div>
             <h2>Track Your Order</h2>
-            <p class="text-muted mb-0">
-                Order {{ order.order_number }}
-            </p>
+            <div class="order-number">
+                Order #{{ order.order_number }}
+            </div>
         </div>
 
         <a href="{{ url_for('customer.order_history') }}"
-           class="btn btn-outline-secondary">
-            Back to My Orders
+           class="btn btn-outline-secondary btn-back">
+            &larr; Back to My Orders
         </a>
     </div>
 
     <div class="row g-3">
 
+        <!-- Main order information -->
         <div class="col-lg-8">
 
-            <div class="card shadow-sm mb-4">
-                <div class="card-header">
-                    <h5 class="mb-0">Order Items</h5>
+            <!-- Order progress -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h5>Order Progress</h5>
                 </div>
 
-                <div class="card-body">
+                <div class="panel-body">
 
+                    {% if order.status == 'NEW' %}
+                        {% set current_status = 'Order received' %}
+                        {% set status_description = 'Your order has been received and is awaiting acceptance.' %}
+                        {% set status_icon = '📥' %}
+                    {% elif order.status == 'ACCEPTED' %}
+                        {% set current_status = 'Order accepted' %}
+                        {% set status_description = 'Our team has accepted your order.' %}
+                        {% set status_icon = '👍' %}
+                    {% elif order.status == 'PREPARING' %}
+                        {% set current_status = 'Being prepared' %}
+                        {% set status_description = 'Your food is being freshly prepared.' %}
+                        {% set status_icon = '👨‍🍳' %}
+                    {% elif order.status == 'READY' %}
+                        {% set current_status = 'Ready for collection' %}
+                        {% set status_description = 'Your order is ready. You can come and collect it.' %}
+                        {% set status_icon = '🛍️' %}
+                    {% elif order.status == 'COLLECTED' %}
+                        {% set current_status = 'Order collected' %}
+                        {% set status_description = 'Your order has been collected. Thank you for ordering with us!' %}
+                        {% set status_icon = '🎉' %}
+                    {% elif order.status == 'CANCELLED' %}
+                        {% set current_status = 'Order cancelled' %}
+                        {% set status_description = 'This order has been cancelled. Please contact our team if you need assistance.' %}
+                        {% set status_icon = '❌' %}
+                    {% else %}
+                        {% set current_status = order.status %}
+                        {% set status_description = 'Please check back for updates on your order.' %}
+                        {% set status_icon = 'ℹ️' %}
+                    {% endif %}
+
+                    <div class="progress-status">
+                        <div class="status-icon">{{ status_icon }}</div>
+                        <div>
+                            <div class="status-title">{{ current_status }}</div>
+                            <p class="status-description">{{ status_description }}</p>
+                        </div>
+                    </div>
+
+                    {% if order.status == 'CANCELLED' %}
+                        <div class="alert alert-danger mb-0">
+                            Your order was cancelled. Please contact our team if you have questions.
+                        </div>
+                    {% else %}
+                        {% set stages = [
+                            ('NEW', 'Order received', 'We received your order.'),
+                            ('ACCEPTED', 'Accepted', 'Our team accepted your order.'),
+                            ('PREPARING', 'Preparing', 'Your food is being prepared.'),
+                            ('READY', 'Ready for collection', 'Your order is ready.'),
+                            ('COLLECTED', 'Collected', 'Your order has been collected.')
+                        ] %}
+
+                        {% set stage_order = ['NEW', 'ACCEPTED', 'PREPARING', 'READY', 'COLLECTED'] %}
+                        {% set current_index = stage_order.index(order.status) if order.status in stage_order else -1 %}
+
+                        <div class="timeline">
+                            {% for stage, label, description in stages %}
+                                <div class="timeline-step {% if current_index >= loop.index0 %}completed{% endif %}">
+                                    <div class="timeline-dot"></div>
+                                    <div class="pb-3">
+                                        <div class="timeline-label">{{ label }}</div>
+                                        <p class="timeline-description">{{ description }}</p>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="help-note mt-3">
+                        <strong>Need help?</strong>
+                        Your order status will update as our team processes your order.
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Order items -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h5>Items in Your Order</h5>
+                </div>
+
+                <div class="panel-body">
                     <div class="table-responsive">
-                        <table class="table align-middle">
-
+                        <table class="table order-table align-middle">
                             <thead>
                                 <tr>
                                     <th>Product</th>
@@ -46,116 +426,137 @@
                             <tbody>
                                 {% for item in order.items %}
                                 <tr>
-                                    <td>{{ item.product_name }}</td>
+                                    <td>
+                                        <span class="product-name">
+                                            {{ item.product_name }}
+                                        </span>
+                                    </td>
                                     <td>{{ item.quantity }}</td>
                                     <td>R{{ "%.2f"|format(item.unit_price) }}</td>
-                                    <td>R{{ "%.2f"|format(item.subtotal) }}</td>
+                                    <td>
+                                        <strong>R{{ "%.2f"|format(item.subtotal) }}</strong>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-4">
+                                        No items found for this order.
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
 
                             <tfoot>
-                                <tr>
-                                    <th colspan="3">Total</th>
+                                <tr class="order-total">
+                                    <th colspan="3">Order Total</th>
                                     <th>R{{ "%.2f"|format(order.total_amount) }}</th>
                                 </tr>
                             </tfoot>
-
                         </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Sidebar information -->
+        <div class="col-lg-4">
+
+            <!-- Payment information -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h5>Payment Information</h5>
+                </div>
+
+                <div class="panel-body">
+
+                    <div class="info-label">Total amount</div>
+                    <div class="payment-total mb-3">
+                        R{{ "%.2f"|format(order.total_amount) }}
+                    </div>
+
+                    <div class="info-row">
+                        <div class="info-label">Payment status</div>
+                        {% if order.payment_status == 'PAID' %}
+                            <span class="payment-status paid">Paid</span>
+                        {% elif order.payment_status == 'REFUNDED' %}
+                            <span class="payment-status refunded">Refunded</span>
+                        {% else %}
+                            <span class="payment-status pending">Pending</span>
+                        {% endif %}
+                    </div>
+
+                    {% if order.payment %}
+                    <div class="info-row">
+                        <div class="info-label">Payment method</div>
+                        <div class="info-value">{{ order.payment.method }}</div>
+                    </div>
+                    {% endif %}
+
+                    <div class="info-row">
+                        <div class="info-label">Order number</div>
+                        <div class="info-value">{{ order.order_number }}</div>
                     </div>
 
                 </div>
             </div>
 
-            <div class="card shadow-sm">
-                <div class="card-header">
-                    <h5 class="mb-0">Order Progress</h5>
+            <!-- Order information -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h5>Order Information</h5>
                 </div>
 
-                <div class="card-body">
+                <div class="panel-body">
 
-                    {% if order.status == 'NEW' %}
-                        <span class="badge bg-primary">Order received</span>
-                        <p class="mt-2">Your order has been received and is awaiting acceptance.</p>
-
-                    {% elif order.status == 'ACCEPTED' %}
-                        <span class="badge bg-info">Accepted</span>
-                        <p class="mt-2">Your order has been accepted by our team.</p>
-
-                    {% elif order.status == 'PREPARING' %}
-                        <span class="badge bg-warning text-dark">Preparing</span>
-                        <p class="mt-2">Your food is being prepared.</p>
-
-                    {% elif order.status == 'READY' %}
-                        <span class="badge bg-success">Ready for collection</span>
-                        <p class="mt-2">Your order is ready. Please arrange collection.</p>
-
-                    {% elif order.status == 'COLLECTED' %}
-                        <span class="badge bg-secondary">Collected</span>
-                        <p class="mt-2">Your order has been collected. Thank you!</p>
-
-                    {% elif order.status == 'CANCELLED' %}
-                        <span class="badge bg-danger">Cancelled</span>
-                        <p class="mt-2">This order has been cancelled.</p>
-                    {% endif %}
-
-                </div>
-            </div>
-
-        </div>
-
-        <div class="col-lg-4">
-
-            <div class="card shadow-sm mb-3">
-                <div class="card-header">
-                    <h5 class="mb-0">Payment</h5>
-                </div>
-
-                <div class="card-body">
-                    <p>
-                        **Payment status:** {{ order.payment_status }}
-                    </p>
-
-                    <p>
-                        **Total:** R{{ "%.2f"|format(order.total_amount) }}
-                    </p>
-
-                    {% if order.payment %}
-                    <p>
-                        **Method:** {{ order.payment.method }}
-                    </p>
-                    {% endif %}
-                </div>
-            </div>
-
-            <div class="card shadow-sm">
-                <div class="card-header">
-                    <h5 class="mb-0">Order Information</h5>
-                </div>
-
-                <div class="card-body">
-                    <p>
-                        <strong>Order number:</strong><br>
-                        {{ order.order_number }}
-                    </p>
-
-                    <p>
-                        <strong>Placed:</strong><br>
-                        {{ order.created_at.strftime('%d %b %Y %H:%M') }}
-                    </p>
+                    <div class="info-row">
+                        <div class="info-label">Date placed</div>
+                        <div class="info-value">
+                            {{ order.created_at.strftime('%d %b %Y') }}
+                        </div>
+                        <div class="text-muted small">
+                            {{ order.created_at.strftime('%H:%M') }}
+                        </div>
+                    </div>
 
                     {% if order.ready_at %}
-                    <p>
-                        <strong>Ready at:</strong><br>
-                        {{ order.ready_at.strftime('%d %b %Y %H:%M') }}
-                    </p>
+                    <div class="info-row">
+                        <div class="info-label">Ready for collection</div>
+                        <div class="info-value">
+                            {{ order.ready_at.strftime('%d %b %Y') }}
+                        </div>
+                        <div class="text-muted small">
+                            {{ order.ready_at.strftime('%H:%M') }}
+                        </div>
+                    </div>
                     {% endif %}
+
+                    {% if order.collected_at %}
+                    <div class="info-row">
+                        <div class="info-label">Collected at</div>
+                        <div class="info-value">
+                            {{ order.collected_at.strftime('%d %b %Y %H:%M') }}
+                        </div>
+                    </div>
+                    {% endif %}
+
                 </div>
             </div>
 
+            <!-- Continue shopping -->
+            <div class="d-grid gap-2 mb-4">
+                <a href="{{ url_for('customer.menu') }}"
+                   class="btn btn-menu py-3">
+                    Browse Menu
+                </a>
+
+                <a href="{{ url_for('customer.order_history') }}"
+                   class="btn btn-outline-secondary py-2">
+                    View All My Orders
+                </a>
+            </div>
+
         </div>
-
     </div>
-
 </div>
 {% endblock %}
